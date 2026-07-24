@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://d2tk3hjfakcwm"
+path="res://.godot/imported/Xinu xanu.mp3-eb049ecf21fe384814e40cc5c125af5c.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/songs/Xinu xanu.mp3"
+dest_files=["res://.godot/imported/Xinu xanu.mp3-eb049ecf21fe384814e40cc5c125af5c.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

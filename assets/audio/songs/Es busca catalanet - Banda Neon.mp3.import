@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://cq4hdvd5e0egs"
+path="res://.godot/imported/Es busca catalanet - Banda Neon.mp3-2785d1cbddfa2ac664d8bb2534e04c33.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/songs/Es busca catalanet - Banda Neon.mp3"
+dest_files=["res://.godot/imported/Es busca catalanet - Banda Neon.mp3-2785d1cbddfa2ac664d8bb2534e04c33.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

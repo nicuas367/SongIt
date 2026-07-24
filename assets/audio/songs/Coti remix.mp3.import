@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://ckuu3qd5lo1wm"
+path="res://.godot/imported/Coti remix.mp3-bddcecd46318b249f05f1ae724402fb4.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/songs/Coti remix.mp3"
+dest_files=["res://.godot/imported/Coti remix.mp3-bddcecd46318b249f05f1ae724402fb4.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

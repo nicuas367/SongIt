@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://0eukgfb7iqa7"
+path="res://.godot/imported/LA PENÚLTIMA - La Fúmiga.mp3-7286b02dfa2479e0431d29cc8b2ea358.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/songs/LA PENÚLTIMA - La Fúmiga.mp3"
+dest_files=["res://.godot/imported/LA PENÚLTIMA - La Fúmiga.mp3-7286b02dfa2479e0431d29cc8b2ea358.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

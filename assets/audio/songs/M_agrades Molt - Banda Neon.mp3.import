@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://bfhvi1i6tbmi1"
+path="res://.godot/imported/M_agrades Molt - Banda Neon.mp3-a744f1cd7c4ed61d04025f50254432ed.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/songs/M_agrades Molt - Banda Neon.mp3"
+dest_files=["res://.godot/imported/M_agrades Molt - Banda Neon.mp3-a744f1cd7c4ed61d04025f50254432ed.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

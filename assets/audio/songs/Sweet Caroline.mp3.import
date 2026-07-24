@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://bxjkrawq5y8f5"
+path="res://.godot/imported/Sweet Caroline.mp3-176718d6e66c3ab113fccbc278b1ea26.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/songs/Sweet Caroline.mp3"
+dest_files=["res://.godot/imported/Sweet Caroline.mp3-176718d6e66c3ab113fccbc278b1ea26.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

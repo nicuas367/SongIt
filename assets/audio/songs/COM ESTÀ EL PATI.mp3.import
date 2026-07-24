@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://beu6yibv2nf"
+path="res://.godot/imported/COM ESTÀ EL PATI.mp3-721aef24c86d9e15514912302e04eb41.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/songs/COM ESTÀ EL PATI.mp3"
+dest_files=["res://.godot/imported/COM ESTÀ EL PATI.mp3-721aef24c86d9e15514912302e04eb41.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

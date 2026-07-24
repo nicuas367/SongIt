@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://c0g3nfcmis5xh"
+path="res://.godot/imported/La Faràndula.mp3-742dbb1c67779fce6f96c90e0944d6a5.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/songs/La Faràndula.mp3"
+dest_files=["res://.godot/imported/La Faràndula.mp3-742dbb1c67779fce6f96c90e0944d6a5.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

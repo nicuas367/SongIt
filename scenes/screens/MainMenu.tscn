@@ -1,0 +1,514 @@
+[gd_scene load_steps=18 format=3]
+
+[ext_resource type="Script" path="res://scripts/screens/MainMenu.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/images/nav/tienda.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/images/nav/musica.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/images/nav/inicio.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/images/nav/social.png" id="5"]
+[ext_resource type="Texture2D" path="res://assets/images/nav/perfil.png" id="6"]
+[ext_resource type="Texture2D" path="res://assets/images/chest/cofre-del-tesoro.png" id="7"]
+
+[sub_resource type="StyleBoxFlat" id="PanelDark"]
+bg_color = Color(0.066667, 0.066667, 0.066667, 0.98)
+border_width_bottom = 2
+border_color = Color(0.18, 0.18, 0.18, 1)
+content_margin_left = 34.0
+content_margin_top = 24.0
+content_margin_right = 34.0
+content_margin_bottom = 24.0
+
+[sub_resource type="StyleBoxFlat" id="PanelLight"]
+bg_color = Color(0.101961, 0.101961, 0.101961, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.294118, 0.105882, 0.701961, 0.9)
+corner_radius_top_left = 28
+corner_radius_top_right = 28
+corner_radius_bottom_right = 28
+corner_radius_bottom_left = 28
+content_margin_left = 42.0
+content_margin_top = 34.0
+content_margin_right = 42.0
+content_margin_bottom = 34.0
+
+[sub_resource type="StyleBoxFlat" id="PrimaryButton"]
+bg_color = Color(0.478431, 0.207843, 1, 1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+
+[sub_resource type="StyleBoxFlat" id="PrimaryHover"]
+bg_color = Color(0.580392, 0.34902, 1, 1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+
+[sub_resource type="StyleBoxFlat" id="SecondaryButton"]
+bg_color = Color(0.066667, 0.066667, 0.066667, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.478431, 0.207843, 1, 1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+
+[sub_resource type="StyleBoxFlat" id="SecondaryHover"]
+bg_color = Color(0.15, 0.09, 0.28, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.580392, 0.34902, 1, 1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+
+[sub_resource type="StyleBoxFlat" id="LockedButton"]
+bg_color = Color(0.10, 0.10, 0.10, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+
+[sub_resource type="Shader" id="NavIconShader"]
+code = "shader_type canvas_item;\nuniform vec4 icon_color : source_color = vec4(1.0);\nvoid fragment() {\n    float alpha = texture(TEXTURE, UV).a;\n    COLOR = vec4(icon_color.rgb, icon_color.a * alpha);\n}"
+
+[sub_resource type="ShaderMaterial" id="WhiteIconMaterial"]
+shader = SubResource("NavIconShader")
+shader_parameter/icon_color = Color(1, 1, 1, 1)
+
+[sub_resource type="ShaderMaterial" id="PurpleIconMaterial"]
+shader = SubResource("NavIconShader")
+shader_parameter/icon_color = Color(0.658824, 0.333333, 1, 1)
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.0196078, 0.0196078, 0.0196078, 1)
+
+[node name="TopBar" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 170.0
+grow_horizontal = 2
+theme_override_styles/panel = SubResource("PanelDark")
+
+[node name="HBoxContainer" type="HBoxContainer" parent="TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 30
+alignment = 1
+
+[node name="LevelBox" type="VBoxContainer" parent="TopBar/HBoxContainer"]
+custom_minimum_size = Vector2(260, 0)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LevelLabel" type="Label" parent="TopBar/HBoxContainer/LevelBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 32
+text = "Nivell 1"
+
+[node name="XpLabel" type="Label" parent="TopBar/HBoxContainer/LevelBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.627451, 0.627451, 0.627451, 1)
+theme_override_font_sizes/font_size = 23
+text = "XP: 0 / 100"
+
+[node name="Spacer" type="Control" parent="TopBar/HBoxContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SongersBox" type="HBoxContainer" parent="TopBar/HBoxContainer"]
+custom_minimum_size = Vector2(250, 0)
+layout_mode = 2
+alignment = 2
+
+[node name="SongersLabel" type="Label" parent="TopBar/HBoxContainer/SongersBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.658824, 0.333333, 1, 1)
+theme_override_font_sizes/font_size = 30
+text = "0 Songers"
+vertical_alignment = 1
+
+[node name="SettingsButton" type="Button" parent="TopBar/HBoxContainer"]
+custom_minimum_size = Vector2(92, 92)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 34
+theme_override_styles/normal = SubResource("SecondaryButton")
+theme_override_styles/hover = SubResource("SecondaryHover")
+theme_override_styles/pressed = SubResource("PrimaryButton")
+text = "☰"
+
+[node name="MainContent" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 80.0
+offset_top = 210.0
+offset_right = -80.0
+offset_bottom = -190.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 30
+alignment = 1
+
+[node name="LogoLabel" type="Label" parent="MainContent"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 86
+text = "Song it"
+horizontal_alignment = 1
+
+[node name="SloganLabel" type="Label" parent="MainContent"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.627451, 0.627451, 0.627451, 1)
+theme_override_font_sizes/font_size = 28
+text = "La teva música. El teu ritme. Zero distraccions."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="CurrentSongCard" type="PanelContainer" parent="MainContent"]
+custom_minimum_size = Vector2(0, 330)
+layout_mode = 2
+theme_override_styles/panel = SubResource("PanelLight")
+
+[node name="VBoxContainer" type="VBoxContainer" parent="MainContent/CurrentSongCard"]
+layout_mode = 2
+theme_override_constants/separation = 20
+alignment = 1
+
+[node name="CurrentSongTitleLabel" type="Label" parent="MainContent/CurrentSongCard/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.627451, 0.627451, 0.627451, 1)
+theme_override_font_sizes/font_size = 26
+text = "Cançó actual"
+horizontal_alignment = 1
+
+[node name="CurrentSongNameLabel" type="Label" parent="MainContent/CurrentSongCard/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 48
+text = "Test Song"
+horizontal_alignment = 1
+text_overrun_behavior = 3
+
+[node name="CurrentDifficultyLabel" type="Label" parent="MainContent/CurrentSongCard/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.658824, 0.333333, 1, 1)
+theme_override_font_sizes/font_size = 30
+text = "Normal"
+horizontal_alignment = 1
+
+[node name="ChestPanel" type="PanelContainer" parent="MainContent"]
+custom_minimum_size = Vector2(0, 205)
+layout_mode = 2
+theme_override_styles/panel = SubResource("PanelLight")
+
+[node name="HBoxContainer" type="HBoxContainer" parent="MainContent/ChestPanel"]
+layout_mode = 2
+theme_override_constants/separation = 28
+alignment = 1
+
+[node name="ChestIcon" type="TextureRect" parent="MainContent/ChestPanel/HBoxContainer"]
+custom_minimum_size = Vector2(128, 128)
+layout_mode = 2
+texture = ExtResource("7")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="VBoxContainer" type="VBoxContainer" parent="MainContent/ChestPanel/HBoxContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="ChestTitleLabel" type="Label" parent="MainContent/ChestPanel/HBoxContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 30
+text = "Cofres"
+horizontal_alignment = 1
+
+[node name="ChestCountLabel" type="Label" parent="MainContent/ChestPanel/HBoxContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.658824, 0.333333, 1, 1)
+theme_override_font_sizes/font_size = 25
+text = "Pendents: 0"
+horizontal_alignment = 1
+
+[node name="OpenChestButton" type="Button" parent="MainContent/ChestPanel/HBoxContainer/VBoxContainer"]
+custom_minimum_size = Vector2(0, 65)
+layout_mode = 2
+disabled = true
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_disabled_color = Color(0.627451, 0.627451, 0.627451, 1)
+theme_override_font_sizes/font_size = 25
+theme_override_styles/normal = SubResource("PrimaryButton")
+theme_override_styles/hover = SubResource("PrimaryHover")
+theme_override_styles/pressed = SubResource("PrimaryHover")
+theme_override_styles/disabled = SubResource("LockedButton")
+text = "Cap cofre"
+
+[node name="ChestResultLabel" type="Label" parent="MainContent/ChestPanel/HBoxContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.627451, 0.627451, 0.627451, 1)
+theme_override_font_sizes/font_size = 22
+text = ""
+horizontal_alignment = 1
+
+[node name="ActionButtons" type="HBoxContainer" parent="MainContent"]
+custom_minimum_size = Vector2(0, 150)
+layout_mode = 2
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="PlayButton" type="Button" parent="MainContent/ActionButtons"]
+custom_minimum_size = Vector2(0, 150)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 42
+theme_override_styles/normal = SubResource("PrimaryButton")
+theme_override_styles/hover = SubResource("PrimaryHover")
+theme_override_styles/pressed = SubResource("PrimaryHover")
+text = "Jugar"
+
+[node name="LibraryButton" type="Button" parent="MainContent/ActionButtons"]
+custom_minimum_size = Vector2(0, 150)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 36
+theme_override_styles/normal = SubResource("SecondaryButton")
+theme_override_styles/hover = SubResource("SecondaryHover")
+theme_override_styles/pressed = SubResource("PrimaryButton")
+text = "Biblioteca"
+
+[node name="PracticeButton" type="Button" parent="MainContent"]
+custom_minimum_size = Vector2(0, 105)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 34
+theme_override_styles/normal = SubResource("SecondaryButton")
+theme_override_styles/hover = SubResource("SecondaryHover")
+theme_override_styles/pressed = SubResource("PrimaryButton")
+text = "Pràctica"
+
+[node name="BottomNav" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -180.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("PanelDark")
+
+[node name="HBoxContainer" type="HBoxContainer" parent="BottomNav"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="ShopNavButton" type="Button" parent="BottomNav/HBoxContainer"]
+custom_minimum_size = Vector2(0, 118)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/normal = SubResource("LockedButton")
+theme_override_styles/hover = SubResource("SecondaryHover")
+
+[node name="Icon" type="TextureRect" parent="BottomNav/HBoxContainer/ShopNavButton"]
+material = SubResource("WhiteIconMaterial")
+layout_mode = 0
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -31.0
+offset_top = 5.0
+offset_right = 31.0
+offset_bottom = 67.0
+mouse_filter = 2
+texture = ExtResource("2")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Label" type="Label" parent="BottomNav/HBoxContainer/ShopNavButton"]
+layout_mode = 0
+anchor_left = 0.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -43.0
+offset_bottom = -7.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 21
+text = "Botiga"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="MusicNavButton" type="Button" parent="BottomNav/HBoxContainer"]
+custom_minimum_size = Vector2(0, 118)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/normal = SubResource("LockedButton")
+theme_override_styles/hover = SubResource("SecondaryHover")
+
+[node name="Icon" type="TextureRect" parent="BottomNav/HBoxContainer/MusicNavButton"]
+material = SubResource("PurpleIconMaterial")
+layout_mode = 0
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -31.0
+offset_top = 5.0
+offset_right = 31.0
+offset_bottom = 67.0
+mouse_filter = 2
+texture = ExtResource("3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Label" type="Label" parent="BottomNav/HBoxContainer/MusicNavButton"]
+layout_mode = 0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -43.0
+offset_bottom = -7.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 21
+text = "Música"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="HomeNavButton" type="Button" parent="BottomNav/HBoxContainer"]
+custom_minimum_size = Vector2(0, 132)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/normal = SubResource("PrimaryButton")
+theme_override_styles/hover = SubResource("PrimaryHover")
+theme_override_styles/pressed = SubResource("PrimaryHover")
+
+[node name="Icon" type="TextureRect" parent="BottomNav/HBoxContainer/HomeNavButton"]
+material = SubResource("WhiteIconMaterial")
+layout_mode = 0
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -37.0
+offset_top = 4.0
+offset_right = 37.0
+offset_bottom = 78.0
+mouse_filter = 2
+texture = ExtResource("4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Label" type="Label" parent="BottomNav/HBoxContainer/HomeNavButton"]
+layout_mode = 0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -47.0
+offset_bottom = -7.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 23
+text = "Inici"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="FriendsNavButton" type="Button" parent="BottomNav/HBoxContainer"]
+custom_minimum_size = Vector2(0, 118)
+layout_mode = 2
+size_flags_horizontal = 3
+disabled = true
+theme_override_styles/disabled = SubResource("LockedButton")
+
+[node name="Icon" type="TextureRect" parent="BottomNav/HBoxContainer/FriendsNavButton"]
+modulate = Color(1, 1, 1, 0.35)
+material = SubResource("WhiteIconMaterial")
+layout_mode = 0
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -31.0
+offset_top = 5.0
+offset_right = 31.0
+offset_bottom = 67.0
+mouse_filter = 2
+texture = ExtResource("5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Label" type="Label" parent="BottomNav/HBoxContainer/FriendsNavButton"]
+layout_mode = 0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -43.0
+offset_bottom = -7.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.333333, 0.333333, 0.333333, 1)
+theme_override_font_sizes/font_size = 21
+text = "Amics"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ProfileNavButton" type="Button" parent="BottomNav/HBoxContainer"]
+custom_minimum_size = Vector2(0, 118)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/normal = SubResource("LockedButton")
+theme_override_styles/hover = SubResource("SecondaryHover")
+
+[node name="Icon" type="TextureRect" parent="BottomNav/HBoxContainer/ProfileNavButton"]
+material = SubResource("WhiteIconMaterial")
+layout_mode = 0
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -31.0
+offset_top = 5.0
+offset_right = 31.0
+offset_bottom = 67.0
+mouse_filter = 2
+texture = ExtResource("6")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Label" type="Label" parent="BottomNav/HBoxContainer/ProfileNavButton"]
+layout_mode = 0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -43.0
+offset_bottom = -7.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 21
+text = "Perfil"
+horizontal_alignment = 1
+vertical_alignment = 1

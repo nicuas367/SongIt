@@ -1,0 +1,20 @@
+.godot/
+.import/
+export.cfg
+export_credentials.cfg
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
+# Playable builds are published through GitHub Releases, not committed to the repo
+dist/*.zip
+dist/*.apk
+builds/windows/*
+builds/android/*
+
+# Keep readme/placeholder files
+!dist/README_PLAY.txt
+!builds/windows/.gitkeep
+!builds/android/.gitkeep
+.git_old/
+

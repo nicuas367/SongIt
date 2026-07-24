@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://dfwmek61jka4y"
+path="res://.godot/imported/Polca d’Ours - Remix.mp3-19fab9f086911ddc2fe504da542e22e5.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/songs/Polca d’Ours - Remix.mp3"
+dest_files=["res://.godot/imported/Polca d’Ours - Remix.mp3-19fab9f086911ddc2fe504da542e22e5.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

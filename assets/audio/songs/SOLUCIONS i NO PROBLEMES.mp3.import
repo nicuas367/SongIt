@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://b2rd07oo3nkx0"
+path="res://.godot/imported/SOLUCIONS i NO PROBLEMES.mp3-c9852193e99142b835f7e0853d4ca0de.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/songs/SOLUCIONS i NO PROBLEMES.mp3"
+dest_files=["res://.godot/imported/SOLUCIONS i NO PROBLEMES.mp3-c9852193e99142b835f7e0853d4ca0de.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

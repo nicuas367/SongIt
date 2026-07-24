@@ -1,0 +1,164 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/screens/Profile.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/ui/HubChrome.tscn" id="2"]
+
+[sub_resource type="StyleBoxFlat" id="AvatarPanel"]
+bg_color = Color(0.101961, 0.101961, 0.101961, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.478431, 0.207843, 1, 1)
+corner_radius_top_left = 100
+corner_radius_top_right = 100
+corner_radius_bottom_right = 100
+corner_radius_bottom_left = 100
+
+[sub_resource type="StyleBoxFlat" id="ResetButton"]
+bg_color = Color(0.066667, 0.066667, 0.066667, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.333333, 0.333333, 0.333333, 1)
+corner_radius_top_left = 22
+corner_radius_top_right = 22
+corner_radius_bottom_right = 22
+corner_radius_bottom_left = 22
+
+[node name="Profile" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.0196078, 0.0196078, 0.0196078, 1)
+
+[node name="HubChrome" parent="." instance=ExtResource("2")]
+layout_mode = 1
+
+[node name="MainContent" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 150.0
+offset_top = 205.0
+offset_right = -150.0
+offset_bottom = -205.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 19
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="MainContent"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 72
+text = "Perfil"
+horizontal_alignment = 1
+
+[node name="AvatarPanel" type="PanelContainer" parent="MainContent"]
+custom_minimum_size = Vector2(210, 210)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_styles/panel = SubResource("AvatarPanel")
+
+[node name="AvatarLabel" type="Label" parent="MainContent/AvatarPanel"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.658824, 0.333333, 1, 1)
+theme_override_font_sizes/font_size = 32
+text = "Avatar"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="LevelLabelBig" type="Label" parent="MainContent"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.658824, 0.333333, 1, 1)
+theme_override_font_sizes/font_size = 42
+text = "Nivell 1"
+horizontal_alignment = 1
+
+[node name="TotalSongersLabel" type="Label" parent="MainContent"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 30
+text = "Songers totals: 0"
+horizontal_alignment = 1
+
+[node name="TotalXpLabel" type="Label" parent="MainContent"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 30
+text = "XP total: 0"
+horizontal_alignment = 1
+
+[node name="GamesPlayedLabel" type="Label" parent="MainContent"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.627451, 0.627451, 0.627451, 1)
+theme_override_font_sizes/font_size = 28
+text = "Partides jugades: 0"
+horizontal_alignment = 1
+
+[node name="BestScoreLabel" type="Label" parent="MainContent"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.627451, 0.627451, 0.627451, 1)
+theme_override_font_sizes/font_size = 28
+text = "Millor puntuació: 0"
+horizontal_alignment = 1
+
+[node name="BestComboLabel" type="Label" parent="MainContent"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.627451, 0.627451, 0.627451, 1)
+theme_override_font_sizes/font_size = 28
+text = "Millor combo: 0"
+horizontal_alignment = 1
+
+[node name="BestAccuracyLabel" type="Label" parent="MainContent"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.627451, 0.627451, 0.627451, 1)
+theme_override_font_sizes/font_size = 28
+text = "Millor precisió: 0%"
+horizontal_alignment = 1
+
+[node name="SongRecordsCountLabel" type="Label" parent="MainContent"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.627451, 0.627451, 0.627451, 1)
+theme_override_font_sizes/font_size = 28
+text = "Rècords de cançons: 0"
+horizontal_alignment = 1
+
+[node name="PendingChestsLabel" type="Label" parent="MainContent"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.658824, 0.333333, 1, 1)
+theme_override_font_sizes/font_size = 28
+text = "Cofres pendents: 0"
+horizontal_alignment = 1
+
+[node name="OpenedChestsLabel" type="Label" parent="MainContent"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.627451, 0.627451, 0.627451, 1)
+theme_override_font_sizes/font_size = 28
+text = "Cofres oberts: 0"
+horizontal_alignment = 1
+
+[node name="ResetProfileButton" type="Button" parent="MainContent"]
+custom_minimum_size = Vector2(0, 95)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.627451, 0.627451, 0.627451, 1)
+theme_override_font_sizes/font_size = 30
+theme_override_styles/normal = SubResource("ResetButton")
+theme_override_styles/hover = SubResource("ResetButton")
+text = "Reiniciar perfil"

@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://coeol2fi2kbjg"
+path="res://.godot/imported/Lorena - BaixLlo.mp3-b49908bd6b9af60a4c1af828243e0404.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/songs/Lorena - BaixLlo.mp3"
+dest_files=["res://.godot/imported/Lorena - BaixLlo.mp3-b49908bd6b9af60a4c1af828243e0404.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

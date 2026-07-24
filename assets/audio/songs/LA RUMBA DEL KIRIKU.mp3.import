@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://dh4yoi8n2h2gx"
+path="res://.godot/imported/LA RUMBA DEL KIRIKU.mp3-d1da9a8297932edcbc3f03c2e123a906.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/songs/LA RUMBA DEL KIRIKU.mp3"
+dest_files=["res://.godot/imported/LA RUMBA DEL KIRIKU.mp3-d1da9a8297932edcbc3f03c2e123a906.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

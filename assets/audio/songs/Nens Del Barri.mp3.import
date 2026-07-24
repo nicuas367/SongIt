@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://bje58veoyrr2l"
+path="res://.godot/imported/Nens Del Barri.mp3-13de124e128442df0ce4088f4ec6e221.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/songs/Nens Del Barri.mp3"
+dest_files=["res://.godot/imported/Nens Del Barri.mp3-13de124e128442df0ce4088f4ec6e221.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

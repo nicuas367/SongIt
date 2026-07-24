@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://3i57uxa2kptm"
+path="res://.godot/imported/El club de la sisena hora.mp3-bb66b1dc60b640f34ae305853abf1e28.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/songs/El club de la sisena hora.mp3"
+dest_files=["res://.godot/imported/El club de la sisena hora.mp3-bb66b1dc60b640f34ae305853abf1e28.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

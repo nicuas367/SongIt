@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://dns1dlgc82tjg"
+path="res://.godot/imported/Sempre dempeus.mp3-5105637639ac9fa4bbd87ff4a8e50381.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/songs/Sempre dempeus.mp3"
+dest_files=["res://.godot/imported/Sempre dempeus.mp3-5105637639ac9fa4bbd87ff4a8e50381.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

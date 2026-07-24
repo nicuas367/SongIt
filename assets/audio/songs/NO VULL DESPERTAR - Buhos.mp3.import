@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://do6vohtl6tcqm"
+path="res://.godot/imported/NO VULL DESPERTAR - Buhos.mp3-4c586d334ca77742a9b099b7716dbcdb.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/songs/NO VULL DESPERTAR - Buhos.mp3"
+dest_files=["res://.godot/imported/NO VULL DESPERTAR - Buhos.mp3-4c586d334ca77742a9b099b7716dbcdb.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

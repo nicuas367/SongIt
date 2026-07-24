@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://bcny5pcxjjiqq"
+path="res://.godot/imported/A la freSka - Figa Flawas.mp3-c36159d1c70f7984dbdd724b2d33c525.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/songs/A la freSka - Figa Flawas.mp3"
+dest_files=["res://.godot/imported/A la freSka - Figa Flawas.mp3-c36159d1c70f7984dbdd724b2d33c525.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

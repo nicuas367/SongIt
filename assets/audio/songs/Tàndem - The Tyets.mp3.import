@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://b0lb4mwuknqen"
+path="res://.godot/imported/Tàndem - The Tyets.mp3-6a9973b107dfbd875b7f20fed2981530.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/songs/Tàndem - The Tyets.mp3"
+dest_files=["res://.godot/imported/Tàndem - The Tyets.mp3-6a9973b107dfbd875b7f20fed2981530.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

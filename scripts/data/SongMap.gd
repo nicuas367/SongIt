@@ -1,0 +1,816 @@
+extends Node
+class_name SongMap
+
+const HOLD_PRE_BUFFER: float = 0.15
+const HOLD_POST_BUFFER: float = 0.25
+const DOUBLE_PRE_BUFFER: float = 0.10
+const DOUBLE_POST_BUFFER: float = 0.45
+const MIN_TAP_GAP: float = 0.32
+const MIN_DOUBLE_GAP: float = 0.65
+const MIN_AFTER_DOUBLE_GAP: float = 0.55
+const MIN_BEFORE_DOUBLE_GAP: float = 0.08
+const MIN_BEFORE_HOLD_GAP: float = 0.25
+const MIN_AFTER_HOLD_GAP: float = 0.35
+const MIN_POSITION_DISTANCE: float = 0.24
+const PHRASE_BEATS: int = 8
+const DEFAULT_BEAT_DURATION: float = 60.0 / 120.0
+const TAP_VISUAL_END_EXTRA: float = 0.38
+const DOUBLE_VISUAL_END_EXTRA: float = 0.58
+const HOLD_VISUAL_END_EXTRA: float = 0.35
+
+static func create_energy_map(timestamps: Array[float], difficulty: String, seed_text: String, song_length: float = 0.0) -> Array[NoteData]:
+	var notes: Array[NoteData] = []
+	if timestamps.is_empty():
+		return notes
+	timestamps.sort()
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = hash(seed_text + difficulty + "musical_grid")
+	var position_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	position_rng.seed = hash(seed_text + difficulty + "random_positions")
+	var approach_time: float = _get_approach_time_for_difficulty(difficulty)
+	var beat_duration: float = DEFAULT_BEAT_DURATION
+	var phrase_duration: float = beat_duration * float(PHRASE_BEATS)
+	var current_phrase: int = -1
+	var current_pattern_type: String = "tap_stream"
+	for timestamp: float in timestamps:
+		if timestamp < 1.0:
+			continue
+		var phrase_index: int = int(floor(timestamp / phrase_duration))
+		if phrase_index != current_phrase:
+			current_phrase = phrase_index
+			current_pattern_type = _pick_phrase_pattern_type(rng, difficulty)
+		if _should_skip_for_phrase(rng, difficulty, current_pattern_type):
+			continue
+		var note: NoteData = NoteData.new()
+		var note_type: String = "tap"
+		var hold_duration: float = 0.0
+		if not _is_target_time_valid(timestamp, note_type, hold_duration, notes, difficulty):
+			continue
+		var position_result: Dictionary = _pick_random_valid_position(position_rng, timestamp, note_type, hold_duration, notes, approach_time)
+		if not bool(position_result.get("valid", false)):
+			continue
+		var position: Vector2 = position_result["position"]
+		note.setup(timestamp, position, note_type, hold_duration)
+		notes.append(note)
+	_upgrade_notes_to_special_types(notes, difficulty, seed_text, song_length)
+	var final_counts: Dictionary = _count_note_types(notes)
+	_print_note_mix(notes, int(final_counts.get("tap", 0)), int(final_counts.get("hold", 0)), int(final_counts.get("double", 0)), difficulty)
+	_debug_validate_no_impossible_inputs(notes, difficulty)
+	return notes
+
+static func _get_position_patterns() -> Array[PackedVector2Array]:
+	var patterns: Array[PackedVector2Array] = [
+		PackedVector2Array([Vector2(0.24, 0.52), Vector2(0.50, 0.52), Vector2(0.76, 0.52), Vector2(0.50, 0.52)]),
+		PackedVector2Array([Vector2(0.26, 0.30), Vector2(0.74, 0.30), Vector2(0.74, 0.72), Vector2(0.26, 0.72)]),
+		PackedVector2Array([Vector2(0.50, 0.50), Vector2(0.22, 0.50), Vector2(0.50, 0.50), Vector2(0.78, 0.50)]),
+		PackedVector2Array([Vector2(0.50, 0.76), Vector2(0.50, 0.52), Vector2(0.50, 0.27), Vector2(0.50, 0.52)]),
+		PackedVector2Array([Vector2(0.24, 0.28), Vector2(0.76, 0.50), Vector2(0.24, 0.74), Vector2(0.76, 0.28)]),
+		PackedVector2Array([Vector2(0.50, 0.50), Vector2(0.24, 0.50), Vector2(0.50, 0.50), Vector2(0.76, 0.50)]),
+		PackedVector2Array([Vector2(0.50, 0.26), Vector2(0.76, 0.50), Vector2(0.50, 0.76), Vector2(0.24, 0.50)]),
+		PackedVector2Array([Vector2(0.25, 0.28), Vector2(0.50, 0.50), Vector2(0.75, 0.74), Vector2(0.50, 0.50)])
+	]
+	return patterns
+
+static func _pick_pattern_position(pattern: PackedVector2Array, index: int, previous_position: Vector2) -> Vector2:
+	var fallback_position: Vector2 = pattern[index % pattern.size()]
+	var greatest_distance: float = -1.0
+	for offset: int in range(pattern.size()):
+		var candidate: Vector2 = pattern[(index + offset) % pattern.size()]
+		if previous_position.x < 0.0:
+			return candidate
+		var distance: float = candidate.distance_to(previous_position)
+		if distance >= 0.22:
+			return candidate
+		if distance > greatest_distance:
+			greatest_distance = distance
+			fallback_position = candidate
+	return fallback_position
+
+static func create_generated_map(song_length: float, difficulty: String, seed_text: String) -> Array[NoteData]:
+	var notes: Array[NoteData] = []
+	var end_time: float = song_length - 1.0
+	if end_time < 1.0:
+		return notes
+	var base_interval: float = _get_interval_for_difficulty(difficulty)
+	var approach_time: float = _get_approach_time_for_difficulty(difficulty)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = hash(seed_text + difficulty)
+	var position_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	position_rng.seed = hash(seed_text + difficulty + "random_positions")
+	var note_time: float = 1.0
+	var phrase_duration: float = DEFAULT_BEAT_DURATION * float(PHRASE_BEATS)
+	var current_phrase: int = -1
+	var current_pattern_type: String = "tap_stream"
+	while note_time <= end_time:
+		var phrase_index: int = int(floor(note_time / phrase_duration))
+		if phrase_index != current_phrase:
+			current_phrase = phrase_index
+			current_pattern_type = _pick_phrase_pattern_type(rng, difficulty)
+		if _should_skip_for_phrase(rng, difficulty, current_pattern_type):
+			note_time += maxf(0.25, base_interval)
+			continue
+		var note: NoteData = NoteData.new()
+		var note_type: String = "tap"
+		var hold_duration: float = 0.0
+		if not _is_target_time_valid(note_time, note_type, hold_duration, notes, difficulty):
+			note_time += maxf(0.25, base_interval)
+			continue
+		var position_result: Dictionary = _pick_random_valid_position(position_rng, note_time, note_type, hold_duration, notes, approach_time)
+		if not bool(position_result.get("valid", false)):
+			note_time += maxf(0.25, base_interval)
+			continue
+		var position: Vector2 = position_result["position"]
+		note.setup(note_time, position, note_type, hold_duration)
+		notes.append(note)
+		var variation: float = rng.randf_range(-0.08, 0.08)
+		if current_pattern_type == "intense":
+			variation = rng.randf_range(-0.12, 0.04)
+		elif current_pattern_type == "calm":
+			variation = rng.randf_range(0.02, 0.16)
+		var interval: float = maxf(0.25, base_interval + variation)
+		note_time += interval
+	_upgrade_notes_to_special_types(notes, difficulty, seed_text, song_length)
+	var final_counts: Dictionary = _count_note_types(notes)
+	_print_note_mix(notes, int(final_counts.get("tap", 0)), int(final_counts.get("hold", 0)), int(final_counts.get("double", 0)), difficulty)
+	_debug_validate_no_impossible_inputs(notes, difficulty)
+	return notes
+
+static func _get_interval_for_difficulty(difficulty: String) -> float:
+	match _get_difficulty_key(difficulty):
+		"practice":
+			return 1.10
+		"easy":
+			return 1.00
+		"hard":
+			return 0.55
+		"expert":
+			return 0.40
+		_:
+			return 0.75
+
+static func _get_approach_time_for_difficulty(difficulty: String) -> float:
+	match _get_difficulty_key(difficulty):
+		"practice", "easy":
+			return 1.5
+		"hard":
+			return 1.0
+		"expert":
+			return 0.85
+		_:
+			return 1.2
+	match difficulty:
+		"Practice", "Pràctica":
+			return 1.10
+		"Fàcil":
+			return 1.00
+		"Difícil":
+			return 0.55
+		"Expert":
+			return 0.40
+		_:
+			return 0.75
+
+static func _get_hold_chance(difficulty: String) -> float:
+	match _get_difficulty_key(difficulty):
+		"practice":
+			return 0.03
+		"easy":
+			return 0.08
+		"normal":
+			return 0.15
+		"hard":
+			return 0.22
+		"expert":
+			return 0.30
+		_:
+			return 0.15
+	match difficulty:
+		"Practice", "PrÃ ctica":
+			return 0.0
+		"FÃ cil":
+			return 0.05
+		"DifÃ­cil":
+			return 0.15
+		"Expert":
+			return 0.20
+		_:
+			return 0.10
+
+static func _get_hold_duration(rng: RandomNumberGenerator, difficulty: String) -> float:
+	match _get_difficulty_key(difficulty):
+		"practice":
+			return rng.randf_range(0.40, 0.60)
+		"easy":
+			return rng.randf_range(0.45, 0.70)
+		"normal":
+			return rng.randf_range(0.50, 0.90)
+		"hard":
+			return rng.randf_range(0.55, 1.10)
+		"expert":
+			return rng.randf_range(0.60, 1.25)
+		_:
+			return rng.randf_range(0.50, 0.90)
+	match difficulty:
+		"FÃ cil":
+			return rng.randf_range(0.6, 0.9)
+		"DifÃ­cil":
+			return rng.randf_range(0.8, 1.5)
+		"Expert":
+			return rng.randf_range(0.8, 1.8)
+		_:
+			return rng.randf_range(0.7, 1.2)
+
+static func _get_double_chance(difficulty: String) -> float:
+	match _get_difficulty_key(difficulty):
+		"practice":
+			return 0.0
+		"easy":
+			return 0.06
+		"normal":
+			return 0.15
+		"hard":
+			return 0.22
+		"expert":
+			return 0.30
+		_:
+			return 0.15
+
+static func _get_double_gap_seconds(difficulty: String) -> float:
+	match _get_difficulty_key(difficulty):
+		"easy":
+			return 5.0
+		"normal":
+			return 3.5
+		"hard":
+			return 2.5
+		"expert":
+			return 1.8
+		_:
+			return 3.5
+
+static func _get_difficulty_key(difficulty: String) -> String:
+	var normalized: String = difficulty.to_lower()
+	if normalized == "practice" or normalized.contains("pr"):
+		return "practice"
+	if normalized == "expert":
+		return "expert"
+	if normalized.contains("cil"):
+		return "easy"
+	if normalized.contains("dif") or normalized.contains("hard"):
+		return "hard"
+	return "normal"
+
+static func _pick_phrase_pattern_type(rng: RandomNumberGenerator, difficulty: String) -> String:
+	var difficulty_key: String = _get_difficulty_key(difficulty)
+	var roll: float = rng.randf()
+	match difficulty_key:
+		"practice":
+			return "calm" if roll < 0.70 else "tap_stream"
+		"easy":
+			if roll < 0.35:
+				return "calm"
+			if roll < 0.80:
+				return "tap_stream"
+			return "accent_hold"
+		"hard":
+			if roll < 0.25:
+				return "tap_stream"
+			if roll < 0.55:
+				return "tap_hold_mix"
+			if roll < 0.80:
+				return "accent_hold"
+			return "intense"
+		"expert":
+			if roll < 0.20:
+				return "tap_stream"
+			if roll < 0.45:
+				return "tap_hold_mix"
+			if roll < 0.70:
+				return "accent_hold"
+			return "intense"
+		_:
+			if roll < 0.40:
+				return "tap_stream"
+			if roll < 0.75:
+				return "tap_hold_mix"
+			return "accent_hold"
+
+static func _should_skip_for_phrase(rng: RandomNumberGenerator, difficulty: String, pattern_type: String) -> bool:
+	var difficulty_key: String = _get_difficulty_key(difficulty)
+	if pattern_type == "calm":
+		return rng.randf() < (0.46 if difficulty_key == "practice" else 0.28)
+	if pattern_type == "tap_stream" and difficulty_key == "practice":
+		return rng.randf() < 0.18
+	return false
+
+static func _get_hold_gap_seconds(difficulty: String) -> float:
+	match _get_difficulty_key(difficulty):
+		"practice":
+			return 5.0
+		"easy":
+			return 5.0
+		"normal":
+			return 4.0
+		"hard":
+			return 3.0
+		"expert":
+			return 2.5
+		_:
+			return 4.0
+
+static func _get_pattern_hold_chance(base_chance: float, pattern_type: String, phrase_hold_count: int) -> float:
+	match pattern_type:
+		"tap_stream":
+			return base_chance * 0.30
+		"tap_hold_mix":
+			return base_chance * (2.0 if phrase_hold_count == 0 else 0.35)
+		"accent_hold":
+			return base_chance * (2.4 if phrase_hold_count == 0 else 0.20)
+		"calm":
+			return base_chance * 0.20
+		"intense":
+			return base_chance * (1.7 if phrase_hold_count < 2 else 0.25)
+		_:
+			return base_chance
+
+static func _is_phrase_accent(phrase_position: float, beat_duration: float) -> bool:
+	var beat_index: int = int(round(phrase_position / beat_duration))
+	var beat_error: float = absf(phrase_position - float(beat_index) * beat_duration)
+	return beat_error <= 0.12 and (beat_index == 0 or beat_index == 4)
+
+static func _is_double_pattern_allowed(pattern_type: String) -> bool:
+	return pattern_type == "tap_stream" or pattern_type == "tap_hold_mix" or pattern_type == "accent_hold" or pattern_type == "intense"
+
+static func _get_pattern_double_chance(base_chance: float, pattern_type: String, phrase_position: float, beat_duration: float) -> float:
+	if not _is_double_pattern_allowed(pattern_type):
+		return 0.0
+	var accent_multiplier: float = 1.8 if _is_phrase_accent(phrase_position, beat_duration) else 0.55
+	match pattern_type:
+		"tap_stream":
+			return base_chance * accent_multiplier
+		"accent_hold":
+			return base_chance * accent_multiplier * 0.85
+		"intense":
+			return base_chance * accent_multiplier * 1.35
+		"tap_hold_mix":
+			return base_chance * accent_multiplier * 1.25
+		_:
+			return 0.0
+
+static func _should_make_double(
+	rng: RandomNumberGenerator,
+	difficulty: String,
+	note_time: float,
+	last_double_time: float,
+	pattern_type: String,
+	phrase_position: float,
+	beat_duration: float
+) -> bool:
+	var base_chance: float = _get_double_chance(difficulty)
+	var double_chance: float = _get_pattern_double_chance(base_chance, pattern_type, phrase_position, beat_duration)
+	if double_chance <= 0.0:
+		return false
+	if note_time - last_double_time < _get_double_gap_seconds(difficulty):
+		return false
+	if rng.randf() > double_chance:
+		return false
+	return true
+
+static func _get_max_holds_for_phrase(difficulty: String, pattern_type: String) -> int:
+	if pattern_type == "intense" and (_get_difficulty_key(difficulty) == "hard" or _get_difficulty_key(difficulty) == "expert"):
+		return 2
+	if pattern_type == "tap_stream" or pattern_type == "calm":
+		return 1
+	return 1
+
+static func _should_make_hold(
+	rng: RandomNumberGenerator,
+	difficulty: String,
+	note_time: float,
+	song_length: float,
+	last_hold_time: float,
+	hold_duration: float,
+	pattern_type: String,
+	phrase_position: float,
+	beat_duration: float,
+	phrase_hold_count: int
+) -> bool:
+	var base_chance: float = _get_hold_chance(difficulty)
+	var hold_chance: float = _get_pattern_hold_chance(base_chance, pattern_type, phrase_hold_count)
+	if hold_chance <= 0.0:
+		return false
+	if rng.randf() > hold_chance:
+		return false
+	if phrase_hold_count >= _get_max_holds_for_phrase(difficulty, pattern_type):
+		return false
+	if pattern_type == "accent_hold" and not _is_phrase_accent(phrase_position, beat_duration):
+		return false
+	if pattern_type == "calm" and hold_duration > 0.85:
+		return false
+	if note_time - last_hold_time < _get_hold_gap_seconds(difficulty):
+		return false
+	if note_time + hold_duration + HOLD_POST_BUFFER > song_length - 0.5:
+		return false
+	return true
+
+static func _get_tap_gap_for_difficulty(difficulty: String) -> float:
+	match _get_difficulty_key(difficulty):
+		"practice":
+			return 0.45
+		"easy":
+			return 0.40
+		"hard":
+			return 0.28
+		"expert":
+			return 0.24
+		_:
+			return MIN_TAP_GAP
+
+static func _get_double_gap_for_difficulty(difficulty: String) -> float:
+	match _get_difficulty_key(difficulty):
+		"practice":
+			return 0.70
+		"easy":
+			return 0.65
+		"hard":
+			return 0.52
+		"expert":
+			return 0.48
+		_:
+			return 0.58
+
+static func _get_before_hold_gap_for_difficulty(difficulty: String) -> float:
+	match _get_difficulty_key(difficulty):
+		"practice":
+			return 0.35
+		"easy":
+			return 0.30
+		"hard":
+			return 0.22
+		"expert":
+			return 0.20
+		_:
+			return MIN_BEFORE_HOLD_GAP
+
+static func _get_after_hold_gap_for_difficulty(difficulty: String) -> float:
+	match _get_difficulty_key(difficulty):
+		"practice":
+			return 0.45
+		"easy":
+			return 0.35
+		"hard":
+			return 0.22
+		"expert":
+			return 0.20
+		_:
+			return 0.25
+
+static func _get_after_double_gap_for_difficulty(difficulty: String) -> float:
+	match _get_difficulty_key(difficulty):
+		"practice", "easy":
+			return 0.55
+		"hard":
+			return 0.46
+		"expert":
+			return 0.42
+		_:
+			return 0.50
+
+static func _get_special_note_targets(difficulty: String, total_notes: int) -> Dictionary:
+	var hold_ratio: float = 0.0
+	var double_ratio: float = 0.0
+	match _get_difficulty_key(difficulty):
+		"practice":
+			hold_ratio = 0.03
+			double_ratio = 0.0
+		"easy":
+			hold_ratio = 0.06
+			double_ratio = 0.04
+		"normal":
+			hold_ratio = 0.12
+			double_ratio = 0.10
+		"hard":
+			hold_ratio = 0.18
+			double_ratio = 0.15
+		"expert":
+			hold_ratio = 0.24
+			double_ratio = 0.20
+		_:
+			hold_ratio = 0.12
+			double_ratio = 0.10
+	return {
+		"min_hold": int(floor(float(total_notes) * hold_ratio)),
+		"min_double": int(floor(float(total_notes) * double_ratio))
+	}
+
+static func _is_target_time_valid(
+	candidate_time: float,
+	candidate_type: String,
+	candidate_duration: float,
+	accepted_notes: Array[NoteData],
+	difficulty: String
+) -> bool:
+	var tap_gap: float = _get_tap_gap_for_difficulty(difficulty)
+	var double_gap: float = _get_double_gap_for_difficulty(difficulty)
+	var before_hold_gap: float = _get_before_hold_gap_for_difficulty(difficulty)
+	var after_hold_gap: float = _get_after_hold_gap_for_difficulty(difficulty)
+	for existing_note: NoteData in accepted_notes:
+		var time_diff: float = absf(candidate_time - existing_note.time)
+		if candidate_type == "tap" and existing_note.note_type == "tap" and time_diff < tap_gap:
+			return false
+		if (candidate_type == "double" or existing_note.note_type == "double") and time_diff < double_gap:
+			return false
+		if existing_note.note_type == "hold":
+			var existing_hold_start: float = existing_note.time - before_hold_gap
+			var existing_hold_end: float = existing_note.time + existing_note.duration + after_hold_gap
+			if candidate_time >= existing_hold_start and candidate_time <= existing_hold_end:
+				return false
+		if candidate_type == "hold":
+			var candidate_hold_start: float = candidate_time - before_hold_gap
+			var candidate_hold_end: float = candidate_time + candidate_duration + after_hold_gap
+			if existing_note.time >= candidate_hold_start and existing_note.time <= candidate_hold_end:
+				return false
+		if existing_note.note_type == "double":
+			var existing_double_start: float = existing_note.time - MIN_BEFORE_DOUBLE_GAP
+			var existing_double_end: float = existing_note.time + _get_after_double_gap_for_difficulty(difficulty)
+			if candidate_time >= existing_double_start and candidate_time <= existing_double_end:
+				return false
+		if candidate_type == "double":
+			var candidate_double_start: float = candidate_time - MIN_BEFORE_DOUBLE_GAP
+			var candidate_double_end: float = candidate_time + _get_after_double_gap_for_difficulty(difficulty)
+			if existing_note.time >= candidate_double_start and existing_note.time <= candidate_double_end:
+				return false
+	return true
+
+static func _can_note_be_type(
+	note_index: int,
+	new_type: String,
+	new_duration: float,
+	notes: Array[NoteData],
+	difficulty: String
+) -> bool:
+	if note_index < 0 or note_index >= notes.size():
+		return false
+	var candidate: NoteData = notes[note_index]
+	var other_notes: Array[NoteData] = []
+	for index: int in range(notes.size()):
+		if index != note_index:
+			other_notes.append(notes[index])
+	if not _is_target_time_valid(candidate.time, new_type, new_duration, other_notes, difficulty):
+		return false
+	if not _is_position_valid_nearby(candidate.time, candidate.normalized_position, other_notes, new_type):
+		return false
+	return true
+
+static func _count_note_types(notes: Array[NoteData]) -> Dictionary:
+	var tap_count: int = 0
+	var hold_count: int = 0
+	var double_count: int = 0
+	for note: NoteData in notes:
+		match note.note_type:
+			"hold":
+				hold_count += 1
+			"double":
+				double_count += 1
+			_:
+				tap_count += 1
+	return {
+		"tap": tap_count,
+		"hold": hold_count,
+		"double": double_count
+	}
+
+static func _get_upgrade_candidate_indices(notes: Array[NoteData], song_length: float) -> Array[int]:
+	var candidates: Array[int] = []
+	var effective_song_length: float = song_length
+	if effective_song_length <= 0.0 and not notes.is_empty():
+		effective_song_length = notes[notes.size() - 1].time + 2.5
+	for index: int in range(notes.size()):
+		var note: NoteData = notes[index]
+		if note.note_type != "tap":
+			continue
+		if note.time < 1.0:
+			continue
+		if effective_song_length > 0.0 and note.time > effective_song_length - 2.0:
+			continue
+		candidates.append(index)
+	return candidates
+
+static func _shuffle_int_array(values: Array[int], rng: RandomNumberGenerator) -> void:
+	for index: int in range(values.size() - 1, 0, -1):
+		var swap_index: int = rng.randi_range(0, index)
+		var temp: int = values[index]
+		values[index] = values[swap_index]
+		values[swap_index] = temp
+
+static func _try_upgrade_notes_to_type(
+	notes: Array[NoteData],
+	difficulty: String,
+	song_length: float,
+	rng: RandomNumberGenerator,
+	target_type: String,
+	target_count: int
+) -> void:
+	var counts: Dictionary = _count_note_types(notes)
+	var current_count: int = int(counts.get(target_type, 0))
+	if current_count >= target_count:
+		return
+	var attempts: int = 0
+	var max_upgrade_attempts: int = maxi(notes.size() * 3, 1)
+	while current_count < target_count and attempts < max_upgrade_attempts:
+		var candidates: Array[int] = _get_upgrade_candidate_indices(notes, song_length)
+		if candidates.is_empty():
+			return
+		_shuffle_int_array(candidates, rng)
+		for candidate_index: int in candidates:
+			if current_count >= target_count or attempts >= max_upgrade_attempts:
+				break
+			attempts += 1
+			var note: NoteData = notes[candidate_index]
+			var duration_attempts: int = 4 if target_type == "hold" else 1
+			for _duration_attempt: int in range(duration_attempts):
+				var new_duration: float = _get_hold_duration(rng, difficulty) if target_type == "hold" else 0.0
+				if target_type == "hold" and song_length > 0.0 and note.time + new_duration + _get_after_hold_gap_for_difficulty(difficulty) > song_length - 0.5:
+					continue
+				if _can_note_be_type(candidate_index, target_type, new_duration, notes, difficulty):
+					note.note_type = target_type
+					note.duration = new_duration
+					current_count += 1
+					break
+
+static func _upgrade_notes_to_special_types(
+	notes: Array[NoteData],
+	difficulty: String,
+	seed_text: String,
+	song_length: float = 0.0
+) -> void:
+	if notes.is_empty():
+		return
+	var targets: Dictionary = _get_special_note_targets(difficulty, notes.size())
+	var min_hold: int = int(targets.get("min_hold", 0))
+	var min_double: int = int(targets.get("min_double", 0))
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = hash(seed_text + difficulty + "special_upgrades")
+	_try_upgrade_notes_to_type(notes, difficulty, song_length, rng, "hold", min_hold)
+	_try_upgrade_notes_to_type(notes, difficulty, song_length, rng, "double", min_double)
+
+static func _get_min_position_distance_for_types(candidate_type: String, existing_type: String) -> float:
+	if candidate_type == "hold" or existing_type == "hold":
+		return 0.32
+	if candidate_type == "double" or existing_type == "double":
+		return 0.28
+	return MIN_POSITION_DISTANCE
+
+static func _is_position_valid_nearby(
+	candidate_time: float,
+	candidate_position: Vector2,
+	accepted_notes: Array[NoteData],
+	candidate_type: String = "tap"
+) -> bool:
+	for existing_note: NoteData in accepted_notes:
+		if absf(candidate_time - existing_note.time) >= 1.2:
+			continue
+		var min_distance: float = _get_min_position_distance_for_types(candidate_type, existing_note.note_type)
+		if candidate_position.distance_to(existing_note.normalized_position) < min_distance:
+			return false
+	return true
+
+static func _pick_random_valid_position(
+	rng: RandomNumberGenerator,
+	target_time: float,
+	note_type: String,
+	duration: float,
+	existing_notes: Array[NoteData],
+	approach_time: float
+) -> Dictionary:
+	for _attempt: int in range(12):
+		var candidate: Vector2 = Vector2(
+			rng.randf_range(0.18, 0.82),
+			rng.randf_range(0.25, 0.78)
+		)
+		if _is_position_valid_nearby(target_time, candidate, existing_notes, note_type):
+			return {
+				"valid": true,
+				"position": candidate
+			}
+	return {
+		"valid": false,
+		"position": Vector2.ZERO
+	}
+
+static func _print_note_mix(notes: Array[NoteData], tap_count: int, hold_count: int, double_count: int, difficulty: String) -> void:
+	var targets: Dictionary = _get_special_note_targets(difficulty, notes.size())
+	var min_hold: int = int(targets.get("min_hold", 0))
+	var min_double: int = int(targets.get("min_double", 0))
+	print("Old tap-only feeling mode restored")
+	print("Multiple visible notes allowed, impossible inputs blocked")
+	print("Generated notes total: ", notes.size())
+	print("Tap notes: ", tap_count)
+	print("Hold notes: ", hold_count)
+	print("Double notes: ", double_count)
+	print("Special upgrade targets:")
+	print("Target Hold: ", min_hold)
+	print("Target Double: ", min_double)
+	print("Final Tap notes: ", tap_count)
+	print("Final Hold notes: ", hold_count)
+	print("Final Double notes: ", double_count)
+	if hold_count < min_hold:
+		print("Warning: Hold target not fully reached. Wanted ", min_hold, " got ", hold_count)
+	if double_count < min_double:
+		print("Warning: Double target not fully reached. Wanted ", min_double, " got ", double_count)
+	print("Hold ratio: ", float(hold_count) / maxf(float(tap_count + hold_count + double_count), 1.0))
+	var total_notes: int = tap_count + hold_count + double_count
+	if total_notes > 0:
+		print("Double ratio: ", float(double_count) / float(total_notes))
+
+static func _debug_validate_no_impossible_inputs(notes: Array[NoteData], difficulty: String) -> void:
+	var tap_gap: float = _get_tap_gap_for_difficulty(difficulty)
+	var double_gap: float = _get_double_gap_for_difficulty(difficulty)
+	var before_hold_gap: float = _get_before_hold_gap_for_difficulty(difficulty)
+	var after_hold_gap: float = _get_after_hold_gap_for_difficulty(difficulty)
+	for left_index: int in range(notes.size()):
+		var left_note: NoteData = notes[left_index]
+		for right_index: int in range(left_index + 1, notes.size()):
+			var right_note: NoteData = notes[right_index]
+			var time_diff: float = absf(left_note.time - right_note.time)
+			if left_note.note_type == "tap" and right_note.note_type == "tap" and time_diff < tap_gap:
+				push_error("IMPOSSIBLE INPUT CONFLICT between taps at " + str(left_note.time) + " and " + str(right_note.time))
+			if (left_note.note_type == "double" or right_note.note_type == "double") and time_diff < double_gap:
+				push_error("IMPOSSIBLE INPUT CONFLICT near double at " + str(left_note.time) + " and " + str(right_note.time))
+			if left_note.note_type == "hold":
+				var left_hold_start: float = left_note.time - before_hold_gap
+				var left_hold_end: float = left_note.time + left_note.duration + after_hold_gap
+				if right_note.time >= left_hold_start and right_note.time <= left_hold_end:
+					push_error("HOLD LOCK CONFLICT: note at " + str(right_note.time) + " inside hold from " + str(left_hold_start) + " to " + str(left_hold_end))
+			if right_note.note_type == "hold":
+				var right_hold_start: float = right_note.time - before_hold_gap
+				var right_hold_end: float = right_note.time + right_note.duration + after_hold_gap
+				if left_note.time >= right_hold_start and left_note.time <= right_hold_end:
+					push_error("HOLD LOCK CONFLICT: note at " + str(left_note.time) + " inside hold from " + str(right_hold_start) + " to " + str(right_hold_end))
+			if left_note.note_type == "double":
+				var left_double_start: float = left_note.time - MIN_BEFORE_DOUBLE_GAP
+				var left_double_end: float = left_note.time + _get_after_double_gap_for_difficulty(difficulty)
+				if right_note.time >= left_double_start and right_note.time <= left_double_end:
+					push_error("DOUBLE LOCK CONFLICT: note at " + str(right_note.time) + " inside double from " + str(left_double_start) + " to " + str(left_double_end))
+			if right_note.note_type == "double":
+				var right_double_start: float = right_note.time - MIN_BEFORE_DOUBLE_GAP
+				var right_double_end: float = right_note.time + _get_after_double_gap_for_difficulty(difficulty)
+				if left_note.time >= right_double_start and left_note.time <= right_double_end:
+					push_error("DOUBLE LOCK CONFLICT: note at " + str(left_note.time) + " inside double from " + str(right_double_start) + " to " + str(right_double_end))
+			if time_diff < 1.2:
+				var min_distance: float = _get_min_position_distance_for_types(left_note.note_type, right_note.note_type)
+				if left_note.normalized_position.distance_to(right_note.normalized_position) < min_distance:
+					push_error("POSITION STACK CONFLICT between notes at " + str(left_note.time) + " and " + str(right_note.time))
+
+static func _generate_separated_position(rng: RandomNumberGenerator, previous_position: Vector2) -> Vector2:
+	var candidate: Vector2 = Vector2.ZERO
+	for _attempt: int in range(12):
+		candidate = Vector2(
+			rng.randf_range(0.18, 0.82),
+			rng.randf_range(0.25, 0.78)
+		)
+		if previous_position.x < 0.0 or candidate.distance_to(previous_position) >= 0.22:
+			break
+	if previous_position.x >= 0.0 and candidate.distance_to(previous_position) < 0.22:
+		var fallback_x: float = 0.82 if previous_position.x < 0.5 else 0.18
+		var fallback_y: float = 0.78 if previous_position.y < 0.515 else 0.25
+		candidate = Vector2(fallback_x, fallback_y)
+	return candidate
+
+static func create_test_map() -> Array[NoteData]:
+	var notes: Array[NoteData] = []
+	var position_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	position_rng.seed = hash("test_map_random_positions")
+	var t: float = 1.0
+	var index: int = 0
+	var approach_time: float = 1.2
+	while t <= 45.0:
+		var note: NoteData = NoteData.new()
+		var note_type: String = "tap"
+		var duration: float = 0.0
+		if not _is_target_time_valid(t, note_type, duration, notes, "Normal"):
+			if note_type != "tap" and _is_target_time_valid(t, "tap", 0.0, notes, "Normal"):
+				note_type = "tap"
+				duration = 0.0
+			else:
+				t += 0.75
+				index += 1
+				continue
+		var position_result: Dictionary = _pick_random_valid_position(position_rng, t, note_type, duration, notes, approach_time)
+		if not bool(position_result.get("valid", false)):
+			t += 0.75
+			index += 1
+			continue
+		var position: Vector2 = position_result["position"]
+		note.setup(t, position, note_type, duration)
+		notes.append(note)
+		index += 1
+		if index % 8 == 0:
+			t += 0.5
+		else:
+			t += 0.75
+	_upgrade_notes_to_special_types(notes, "Normal", "test_map", 45.0)
+	var final_counts: Dictionary = _count_note_types(notes)
+	_print_note_mix(notes, int(final_counts.get("tap", 0)), int(final_counts.get("hold", 0)), int(final_counts.get("double", 0)), "Normal")
+	_debug_validate_no_impossible_inputs(notes, "Normal")
+	return notes

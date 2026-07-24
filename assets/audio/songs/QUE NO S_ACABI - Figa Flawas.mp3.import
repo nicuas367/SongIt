@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://cil1owmmr2txc"
+path="res://.godot/imported/QUE NO S_ACABI - Figa Flawas.mp3-77bc03c47dbd8f26a783f8005b9550b7.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/songs/QUE NO S_ACABI - Figa Flawas.mp3"
+dest_files=["res://.godot/imported/QUE NO S_ACABI - Figa Flawas.mp3-77bc03c47dbd8f26a783f8005b9550b7.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

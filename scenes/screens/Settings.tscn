@@ -1,0 +1,557 @@
+[gd_scene load_steps=17 format=3]
+
+[ext_resource type="Script" path="res://scripts/screens/Settings.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/images/nav/tienda.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/images/nav/musica.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/images/nav/inicio.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/images/nav/social.png" id="5"]
+[ext_resource type="Texture2D" path="res://assets/images/nav/perfil.png" id="6"]
+
+[sub_resource type="StyleBoxFlat" id="PanelDark"]
+bg_color = Color(0.066667, 0.066667, 0.066667, 0.98)
+border_width_bottom = 2
+border_color = Color(0.18, 0.18, 0.18, 1)
+content_margin_left = 34.0
+content_margin_top = 24.0
+content_margin_right = 34.0
+content_margin_bottom = 24.0
+
+[sub_resource type="StyleBoxFlat" id="NavButton"]
+bg_color = Color(0.10, 0.10, 0.10, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+
+[sub_resource type="StyleBoxFlat" id="NavHover"]
+bg_color = Color(0.15, 0.09, 0.28, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+
+[sub_resource type="Shader" id="IconShader"]
+code = "shader_type canvas_item;\nuniform vec4 icon_color : source_color = vec4(1.0);\nvoid fragment() {\n    float alpha = texture(TEXTURE, UV).a;\n    COLOR = vec4(icon_color.rgb, icon_color.a * alpha);\n}"
+
+[sub_resource type="ShaderMaterial" id="IconMaterial"]
+shader = SubResource("IconShader")
+shader_parameter/icon_color = Color(1, 1, 1, 1)
+
+[sub_resource type="StyleBoxFlat" id="SettingsStyle"]
+bg_color = Color(0.10, 0.10, 0.10, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.478431, 0.207843, 1, 1)
+corner_radius_top_left = 20
+corner_radius_top_right = 20
+corner_radius_bottom_right = 20
+corner_radius_bottom_left = 20
+
+[sub_resource type="StyleBoxFlat" id="SettingsPanel"]
+bg_color = Color(0.066667, 0.066667, 0.066667, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.18, 0.18, 0.18, 1)
+corner_radius_top_left = 20
+corner_radius_top_right = 20
+corner_radius_bottom_right = 20
+corner_radius_bottom_left = 20
+content_margin_left = 28.0
+content_margin_top = 24.0
+content_margin_right = 28.0
+content_margin_bottom = 24.0
+
+[sub_resource type="StyleBoxFlat" id="OffsetButton"]
+bg_color = Color(0.10, 0.10, 0.10, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.478431, 0.207843, 1, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+
+[sub_resource type="StyleBoxFlat" id="OffsetButtonHover"]
+bg_color = Color(0.478431, 0.207843, 1, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+
+[sub_resource type="StyleBoxFlat" id="PulseCircle"]
+bg_color = Color(0.478431, 0.207843, 1, 1)
+corner_radius_top_left = 80
+corner_radius_top_right = 80
+corner_radius_bottom_right = 80
+corner_radius_bottom_left = 80
+
+[node name="Settings" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.0196078, 0.0196078, 0.0196078, 1)
+
+[node name="CalibrationTickPlayer" type="AudioStreamPlayer" parent="."]
+
+[node name="TopBar" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 170.0
+grow_horizontal = 2
+mouse_filter = 1
+theme_override_styles/panel = SubResource("PanelDark")
+
+[node name="HBoxContainer" type="HBoxContainer" parent="TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 30
+
+[node name="LevelBox" type="VBoxContainer" parent="TopBar/HBoxContainer"]
+custom_minimum_size = Vector2(260, 0)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LevelLabel" type="Label" parent="TopBar/HBoxContainer/LevelBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 32
+text = "Nivell 1"
+
+[node name="XpLabel" type="Label" parent="TopBar/HBoxContainer/LevelBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.627451, 0.627451, 0.627451, 1)
+theme_override_font_sizes/font_size = 23
+text = "XP: 0 / 100"
+
+[node name="Spacer" type="Control" parent="TopBar/HBoxContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SongersBox" type="HBoxContainer" parent="TopBar/HBoxContainer"]
+custom_minimum_size = Vector2(250, 0)
+layout_mode = 2
+alignment = 2
+
+[node name="SongersLabel" type="Label" parent="TopBar/HBoxContainer/SongersBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.658824, 0.333333, 1, 1)
+theme_override_font_sizes/font_size = 30
+text = "0 Songers"
+vertical_alignment = 1
+
+[node name="SettingsButton" type="Button" parent="TopBar/HBoxContainer"]
+custom_minimum_size = Vector2(92, 92)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 34
+theme_override_styles/normal = SubResource("SettingsStyle")
+theme_override_styles/hover = SubResource("NavHover")
+text = "☰"
+
+[node name="MainContent" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 90.0
+offset_top = 230.0
+offset_right = -90.0
+offset_bottom = -220.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 28
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="MainContent"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 76
+text = "Ajustos"
+horizontal_alignment = 1
+
+[node name="InfoLabel" type="Label" parent="MainContent"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.627451, 0.627451, 0.627451, 1)
+theme_override_font_sizes/font_size = 28
+text = "Configura Song it al teu gust"
+horizontal_alignment = 1
+
+[node name="AudioOffsetPanel" type="PanelContainer" parent="MainContent"]
+custom_minimum_size = Vector2(0, 390)
+layout_mode = 2
+theme_override_styles/panel = SubResource("SettingsPanel")
+
+[node name="VBoxContainer" type="VBoxContainer" parent="MainContent/AudioOffsetPanel"]
+layout_mode = 2
+theme_override_constants/separation = 22
+
+[node name="OffsetTitleLabel" type="Label" parent="MainContent/AudioOffsetPanel/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 34
+text = "Calibratge de ritme"
+horizontal_alignment = 1
+
+[node name="OffsetInfoLabel" type="Label" parent="MainContent/AudioOffsetPanel/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.72, 0.72, 0.72, 1)
+theme_override_font_sizes/font_size = 24
+text = "Ajusta si notes que has de tocar abans o després de la música."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="CurrentOffsetLabel" type="Label" parent="MainContent/AudioOffsetPanel/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.658824, 0.333333, 1, 1)
+theme_override_font_sizes/font_size = 38
+text = "Offset: 0 ms"
+horizontal_alignment = 1
+
+[node name="ButtonsRow" type="HBoxContainer" parent="MainContent/AudioOffsetPanel/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Minus50Button" type="Button" parent="MainContent/AudioOffsetPanel/VBoxContainer/ButtonsRow"]
+custom_minimum_size = Vector2(0, 92)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("OffsetButton")
+theme_override_styles/hover = SubResource("OffsetButtonHover")
+theme_override_styles/pressed = SubResource("OffsetButtonHover")
+text = "-50"
+
+[node name="Minus10Button" type="Button" parent="MainContent/AudioOffsetPanel/VBoxContainer/ButtonsRow"]
+custom_minimum_size = Vector2(0, 92)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("OffsetButton")
+theme_override_styles/hover = SubResource("OffsetButtonHover")
+theme_override_styles/pressed = SubResource("OffsetButtonHover")
+text = "-10"
+
+[node name="ResetButton" type="Button" parent="MainContent/AudioOffsetPanel/VBoxContainer/ButtonsRow"]
+custom_minimum_size = Vector2(0, 92)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("OffsetButton")
+theme_override_styles/hover = SubResource("OffsetButtonHover")
+theme_override_styles/pressed = SubResource("OffsetButtonHover")
+text = "0"
+
+[node name="Plus10Button" type="Button" parent="MainContent/AudioOffsetPanel/VBoxContainer/ButtonsRow"]
+custom_minimum_size = Vector2(0, 92)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("OffsetButton")
+theme_override_styles/hover = SubResource("OffsetButtonHover")
+theme_override_styles/pressed = SubResource("OffsetButtonHover")
+text = "+10"
+
+[node name="Plus50Button" type="Button" parent="MainContent/AudioOffsetPanel/VBoxContainer/ButtonsRow"]
+custom_minimum_size = Vector2(0, 92)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("OffsetButton")
+theme_override_styles/hover = SubResource("OffsetButtonHover")
+theme_override_styles/pressed = SubResource("OffsetButtonHover")
+text = "+50"
+
+[node name="CalibrationPanel" type="PanelContainer" parent="MainContent"]
+custom_minimum_size = Vector2(0, 520)
+layout_mode = 2
+theme_override_styles/panel = SubResource("SettingsPanel")
+
+[node name="VBoxContainer" type="VBoxContainer" parent="MainContent/CalibrationPanel"]
+layout_mode = 2
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="CalibrationTitleLabel" type="Label" parent="MainContent/CalibrationPanel/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 34
+text = "Prova de calibratge"
+horizontal_alignment = 1
+
+[node name="CalibrationInfoLabel" type="Label" parent="MainContent/CalibrationPanel/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.72, 0.72, 0.72, 1)
+theme_override_font_sizes/font_size = 24
+text = "Toca la pantalla quan sentis el tick."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="CircleCenter" type="CenterContainer" parent="MainContent/CalibrationPanel/VBoxContainer"]
+custom_minimum_size = Vector2(0, 150)
+layout_mode = 2
+
+[node name="CalibrationCircle" type="PanelContainer" parent="MainContent/CalibrationPanel/VBoxContainer/CircleCenter"]
+custom_minimum_size = Vector2(150, 150)
+layout_mode = 2
+pivot_offset = Vector2(75, 75)
+theme_override_styles/panel = SubResource("PulseCircle")
+
+[node name="CalibrationStatusLabel" type="Label" parent="MainContent/CalibrationPanel/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 26
+text = "Prem començar"
+horizontal_alignment = 1
+
+[node name="CalibrationResultLabel" type="Label" parent="MainContent/CalibrationPanel/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.658824, 0.333333, 1, 1)
+theme_override_font_sizes/font_size = 26
+text = ""
+horizontal_alignment = 1
+
+[node name="CalibrationButtonsRow" type="HBoxContainer" parent="MainContent/CalibrationPanel/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="StartCalibrationButton" type="Button" parent="MainContent/CalibrationPanel/VBoxContainer/CalibrationButtonsRow"]
+custom_minimum_size = Vector2(0, 86)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 26
+theme_override_styles/normal = SubResource("OffsetButton")
+theme_override_styles/hover = SubResource("OffsetButtonHover")
+theme_override_styles/pressed = SubResource("OffsetButtonHover")
+text = "Començar prova"
+
+[node name="ApplyCalibrationButton" type="Button" parent="MainContent/CalibrationPanel/VBoxContainer/CalibrationButtonsRow"]
+custom_minimum_size = Vector2(0, 86)
+layout_mode = 2
+size_flags_horizontal = 3
+disabled = true
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 26
+theme_override_styles/normal = SubResource("OffsetButton")
+theme_override_styles/hover = SubResource("OffsetButtonHover")
+theme_override_styles/pressed = SubResource("OffsetButtonHover")
+theme_override_styles/disabled = SubResource("OffsetButton")
+text = "Aplicar offset"
+
+[node name="TestInfoLabel" type="Label" parent="MainContent"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.55, 0.55, 1)
+theme_override_font_sizes/font_size = 24
+text = "Si jugues amb auriculars Bluetooth, potser necessites ajustar aquest valor."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="BottomNav" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -180.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 1
+theme_override_styles/panel = SubResource("PanelDark")
+
+[node name="HBoxContainer" type="HBoxContainer" parent="BottomNav"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ShopNavButton" type="Button" parent="BottomNav/HBoxContainer"]
+custom_minimum_size = Vector2(0, 118)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/normal = SubResource("NavButton")
+theme_override_styles/hover = SubResource("NavHover")
+
+[node name="Icon" type="TextureRect" parent="BottomNav/HBoxContainer/ShopNavButton"]
+material = SubResource("IconMaterial")
+layout_mode = 0
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -31.0
+offset_top = 5.0
+offset_right = 31.0
+offset_bottom = 67.0
+mouse_filter = 2
+texture = ExtResource("2")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Label" type="Label" parent="BottomNav/HBoxContainer/ShopNavButton"]
+layout_mode = 0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -43.0
+offset_bottom = -7.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 21
+text = "Botiga"
+horizontal_alignment = 1
+
+[node name="MusicNavButton" type="Button" parent="BottomNav/HBoxContainer"]
+custom_minimum_size = Vector2(0, 118)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/normal = SubResource("NavButton")
+theme_override_styles/hover = SubResource("NavHover")
+
+[node name="Icon" type="TextureRect" parent="BottomNav/HBoxContainer/MusicNavButton"]
+material = SubResource("IconMaterial")
+layout_mode = 0
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -31.0
+offset_top = 5.0
+offset_right = 31.0
+offset_bottom = 67.0
+mouse_filter = 2
+texture = ExtResource("3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Label" type="Label" parent="BottomNav/HBoxContainer/MusicNavButton"]
+layout_mode = 0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -43.0
+offset_bottom = -7.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 21
+text = "Música"
+horizontal_alignment = 1
+
+[node name="HomeNavButton" type="Button" parent="BottomNav/HBoxContainer"]
+custom_minimum_size = Vector2(0, 132)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/normal = SubResource("NavButton")
+theme_override_styles/hover = SubResource("NavHover")
+
+[node name="Icon" type="TextureRect" parent="BottomNav/HBoxContainer/HomeNavButton"]
+material = SubResource("IconMaterial")
+layout_mode = 0
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -37.0
+offset_top = 4.0
+offset_right = 37.0
+offset_bottom = 78.0
+mouse_filter = 2
+texture = ExtResource("4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Label" type="Label" parent="BottomNav/HBoxContainer/HomeNavButton"]
+layout_mode = 0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -47.0
+offset_bottom = -7.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 23
+text = "Inici"
+horizontal_alignment = 1
+
+[node name="FriendsNavButton" type="Button" parent="BottomNav/HBoxContainer"]
+custom_minimum_size = Vector2(0, 118)
+layout_mode = 2
+size_flags_horizontal = 3
+disabled = true
+theme_override_styles/disabled = SubResource("NavButton")
+
+[node name="Icon" type="TextureRect" parent="BottomNav/HBoxContainer/FriendsNavButton"]
+modulate = Color(1, 1, 1, 0.35)
+material = SubResource("IconMaterial")
+layout_mode = 0
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -31.0
+offset_top = 5.0
+offset_right = 31.0
+offset_bottom = 67.0
+mouse_filter = 2
+texture = ExtResource("5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Label" type="Label" parent="BottomNav/HBoxContainer/FriendsNavButton"]
+layout_mode = 0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -43.0
+offset_bottom = -7.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.333333, 0.333333, 0.333333, 1)
+theme_override_font_sizes/font_size = 21
+text = "Amics"
+horizontal_alignment = 1
+
+[node name="ProfileNavButton" type="Button" parent="BottomNav/HBoxContainer"]
+custom_minimum_size = Vector2(0, 118)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/normal = SubResource("NavButton")
+theme_override_styles/hover = SubResource("NavHover")
+
+[node name="Icon" type="TextureRect" parent="BottomNav/HBoxContainer/ProfileNavButton"]
+material = SubResource("IconMaterial")
+layout_mode = 0
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -31.0
+offset_top = 5.0
+offset_right = 31.0
+offset_bottom = 67.0
+mouse_filter = 2
+texture = ExtResource("6")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Label" type="Label" parent="BottomNav/HBoxContainer/ProfileNavButton"]
+layout_mode = 0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -43.0
+offset_bottom = -7.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 21
+text = "Perfil"
+horizontal_alignment = 1

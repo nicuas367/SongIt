@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://xbj6mt31o700"
+path="res://.godot/imported/Lamine Yamal - Sexenni.mp3-48dbac99ea6ac29957b267bc1caf5c62.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/songs/Lamine Yamal - Sexenni.mp3"
+dest_files=["res://.godot/imported/Lamine Yamal - Sexenni.mp3-48dbac99ea6ac29957b267bc1caf5c62.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

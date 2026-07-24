@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://c1p82dfblkawd"
+path="res://.godot/imported/Els segadors (remix).mp3-7ff01288a124fefff04df1e34b5dc4e7.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/songs/Els segadors (remix).mp3"
+dest_files=["res://.godot/imported/Els segadors (remix).mp3-7ff01288a124fefff04df1e34b5dc4e7.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

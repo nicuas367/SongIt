@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://llvwcm873gn4"
+path="res://.godot/imported/Dins del meu cap.mp3-936fc035706d427f3e94928cf90c4ac8.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/songs/Dins del meu cap.mp3"
+dest_files=["res://.godot/imported/Dins del meu cap.mp3-936fc035706d427f3e94928cf90c4ac8.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4
