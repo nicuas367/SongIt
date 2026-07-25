@@ -39,6 +39,9 @@ func reset_to_defaults() -> void:
 	song_records.clear()
 	tutorial_completed = false
 
+func mark_tutorial_completed() -> void:
+	tutorial_completed = true
+
 func add_run_results(score: int, max_combo: int, accuracy: float, songers: int, xp: int) -> void:
 	total_songers += maxi(songers, 0)
 	total_xp += maxi(xp, 0)

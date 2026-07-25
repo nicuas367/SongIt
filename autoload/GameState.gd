@@ -21,6 +21,8 @@ var previous_best_score: int = 0
 var previous_best_accuracy: float = 0.0
 var previous_best_combo: int = 0
 var previous_best_rank: String = "D"
+var is_tutorial_mode: bool = false
+var tutorial_step: int = 0
 
 func reset_run() -> void:
 	score = 0
@@ -47,6 +49,8 @@ func reset_runtime_state() -> void:
 	song_title = ""
 	difficulty = ""
 	selected_song_path = ""
+	is_tutorial_mode = false
+	tutorial_step = 0
 
 func calculate_rewards() -> void:
 	var total_hits: int = perfect_count + good_count

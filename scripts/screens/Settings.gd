@@ -6,6 +6,7 @@ signal profile_requested
 signal shop_requested
 signal friends_requested
 signal main_menu_requested
+signal tutorial_requested
 
 @onready var level_label: Label = $TopBar/HBoxContainer/LevelBox/LevelLabel
 @onready var xp_label: Label = $TopBar/HBoxContainer/LevelBox/XpLabel
@@ -23,6 +24,7 @@ signal main_menu_requested
 @onready var calibration_result_label: Label = $MainContent/CalibrationPanel/VBoxContainer/CalibrationResultLabel
 @onready var start_calibration_button: Button = $MainContent/CalibrationPanel/VBoxContainer/CalibrationButtonsRow/StartCalibrationButton
 @onready var apply_calibration_button: Button = $MainContent/CalibrationPanel/VBoxContainer/CalibrationButtonsRow/ApplyCalibrationButton
+@onready var repeat_tutorial_button: Button = $MainContent/RepeatTutorialButton
 @onready var shop_nav_button: Button = $BottomNav/HBoxContainer/ShopNavButton
 @onready var music_nav_button: Button = $BottomNav/HBoxContainer/MusicNavButton
 @onready var home_nav_button: Button = $BottomNav/HBoxContainer/HomeNavButton
@@ -55,6 +57,7 @@ func _ready() -> void:
 	plus_50_button.pressed.connect(_change_offset.bind(50))
 	start_calibration_button.pressed.connect(_start_calibration)
 	apply_calibration_button.pressed.connect(_apply_calibration_offset)
+	repeat_tutorial_button.pressed.connect(_on_repeat_tutorial_pressed)
 	shop_nav_button.pressed.connect(_on_shop_pressed)
 	music_nav_button.pressed.connect(_on_music_pressed)
 	home_nav_button.pressed.connect(_on_home_pressed)
@@ -260,3 +263,8 @@ func _on_friends_pressed() -> void:
 
 func _on_profile_pressed() -> void:
 	profile_requested.emit()
+
+func _on_repeat_tutorial_pressed() -> void:
+	GameState.is_tutorial_mode = true
+	GameState.tutorial_step = 0
+	tutorial_requested.emit()
