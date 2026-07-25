@@ -42,6 +42,12 @@ func reset_run() -> void:
 	previous_best_combo = 0
 	previous_best_rank = "D"
 
+func reset_runtime_state() -> void:
+	reset_run()
+	song_title = ""
+	difficulty = ""
+	selected_song_path = ""
+
 func calculate_rewards() -> void:
 	var total_hits: int = perfect_count + good_count
 	var base_songers: int = int(float(score) / 1000.0)

@@ -16,12 +16,12 @@ corner_radius_bottom_right = 100
 corner_radius_bottom_left = 100
 
 [sub_resource type="StyleBoxFlat" id="ResetButton"]
-bg_color = Color(0.066667, 0.066667, 0.066667, 1)
+bg_color = Color(0.301961, 0.0588235, 0.0588235, 1)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0.333333, 0.333333, 0.333333, 1)
+border_color = Color(0.752941, 0.176471, 0.176471, 1)
 corner_radius_top_left = 22
 corner_radius_top_right = 22
 corner_radius_bottom_right = 22
@@ -161,4 +161,13 @@ theme_override_colors/font_color = Color(0.627451, 0.627451, 0.627451, 1)
 theme_override_font_sizes/font_size = 30
 theme_override_styles/normal = SubResource("ResetButton")
 theme_override_styles/hover = SubResource("ResetButton")
-text = "Reiniciar perfil"
+text = "Reiniciar totes les dades"
+
+[node name="ResetConfirmationDialog" type="ConfirmationDialog" parent="."]
+title = "Reiniciar totes les dades?"
+initial_position = 2
+size = Vector2i(820, 420)
+unresizable = true
+ok_button_text = "Reiniciar"
+cancel_button_text = "Cancel·lar"
+dialog_text = "Això esborrarà el nivell, XP, Songers, rècords, cançons recents, cofres, ajustos i tutorial. Aquesta acció no es pot desfer."

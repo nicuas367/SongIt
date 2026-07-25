@@ -6,6 +6,7 @@ signal profile_requested
 signal main_menu_requested
 signal shop_requested
 signal settings_requested
+signal data_reset_completed(message: String)
 
 @onready var level_label: Label = $HubChrome/TopBar/HBoxContainer/LevelBox/LevelLabel
 @onready var xp_label: Label = $HubChrome/TopBar/HBoxContainer/LevelBox/XpLabel
@@ -26,6 +27,7 @@ signal settings_requested
 @onready var pending_chests_label: Label = $MainContent/PendingChestsLabel
 @onready var opened_chests_label: Label = $MainContent/OpenedChestsLabel
 @onready var reset_profile_button: Button = $MainContent/ResetProfileButton
+@onready var reset_confirmation_dialog: ConfirmationDialog = $ResetConfirmationDialog
 
 func _ready() -> void:
 	music_nav_button.pressed.connect(_on_music_pressed)
@@ -34,6 +36,8 @@ func _ready() -> void:
 	shop_nav_button.pressed.connect(_on_shop_pressed)
 	settings_button.pressed.connect(_on_settings_pressed)
 	reset_profile_button.pressed.connect(_on_reset_profile_pressed)
+	reset_confirmation_dialog.confirmed.connect(_on_reset_confirmed)
+	_configure_reset_confirmation()
 	_refresh_profile()
 	_highlight_nav_button(profile_nav_button)
 
@@ -80,7 +84,28 @@ func _on_shop_pressed() -> void:
 	shop_requested.emit()
 
 func _on_reset_profile_pressed() -> void:
-	print("Reset perfil desactivat")
+	reset_confirmation_dialog.popup_centered(Vector2i(820, 420))
+
+func _on_reset_confirmed() -> void:
+	if not SaveManager.reset_all_local_data():
+		push_error("No s'han pogut reiniciar totes les dades locals.")
+		return
+	GameState.reset_runtime_state()
+	_refresh_profile()
+	data_reset_completed.emit("Dades reiniciades")
+
+func _configure_reset_confirmation() -> void:
+	var destructive_style: StyleBoxFlat = StyleBoxFlat.new()
+	destructive_style.bg_color = Color("#A62B2B")
+	destructive_style.corner_radius_top_left = 12
+	destructive_style.corner_radius_top_right = 12
+	destructive_style.corner_radius_bottom_right = 12
+	destructive_style.corner_radius_bottom_left = 12
+	var confirm_button: Button = reset_confirmation_dialog.get_ok_button()
+	confirm_button.add_theme_stylebox_override("normal", destructive_style)
+	confirm_button.add_theme_stylebox_override("hover", destructive_style)
+	confirm_button.add_theme_stylebox_override("pressed", destructive_style)
+	confirm_button.add_theme_color_override("font_color", Color.WHITE)
 
 func _on_settings_pressed() -> void:
 	settings_requested.emit()

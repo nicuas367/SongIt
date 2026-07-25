@@ -73,6 +73,9 @@ func _refresh_chest_panel() -> void:
 	open_chest_button.disabled = pending <= 0
 	open_chest_button.text = "Obrir cofre" if pending > 0 else "Cap cofre"
 
+func show_status_message(message: String) -> void:
+	chest_result_label.text = message
+
 func _open_chest() -> void:
 	if SaveManager.profile == null or not SaveManager.profile.consume_chest():
 		return

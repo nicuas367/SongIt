@@ -50,6 +50,8 @@ func set_screen(scene: PackedScene) -> void:
 		current_screen.main_menu_requested.connect(show_main_menu)
 	if current_screen.has_signal("restart_requested"):
 		current_screen.restart_requested.connect(show_gameplay)
+	if current_screen.has_signal("data_reset_completed"):
+		current_screen.data_reset_completed.connect(_on_data_reset_completed)
 
 func show_main_menu() -> void:
 	set_screen(MAIN_MENU_SCENE)
@@ -76,3 +78,8 @@ func show_settings() -> void:
 func show_results() -> void:
 	GameState.calculate_rewards()
 	set_screen(RESULTS_SCENE)
+
+func _on_data_reset_completed(message: String) -> void:
+	show_main_menu()
+	if current_screen != null and current_screen.has_method("show_status_message"):
+		current_screen.call("show_status_message", message)

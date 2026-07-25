@@ -174,7 +174,7 @@ func _refresh_recent_songs() -> void:
 		recent_songs = profile.get_recent_songs()
 	if recent_songs.is_empty():
 		var empty_label: Label = Label.new()
-		empty_label.text = "Encara no has importat cap canco"
+		empty_label.text = "Encara no has jugat cap cançó."
 		empty_label.add_theme_color_override("font_color", Color(0.62, 0.62, 0.62, 1.0))
 		empty_label.add_theme_font_size_override("font_size", 23)
 		empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

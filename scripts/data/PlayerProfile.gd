@@ -15,6 +15,29 @@ var total_chests_opened: int = 0
 var recent_songs: Array[Dictionary] = []
 var audio_offset_ms: int = 0
 var song_records: Dictionary = {}
+var tutorial_completed: bool = false
+
+static func create_default_profile() -> PlayerProfile:
+	var default_profile: PlayerProfile = PlayerProfile.new()
+	default_profile.reset_to_defaults()
+	return default_profile
+
+func reset_to_defaults() -> void:
+	total_songers = 0
+	total_xp = 0
+	level = 1
+	games_played = 0
+	best_score = 0
+	best_combo = 0
+	best_accuracy = 0.0
+	owned_note_colors = ["purple"]
+	equipped_note_color = "purple"
+	unopened_chests = 0
+	total_chests_opened = 0
+	recent_songs.clear()
+	audio_offset_ms = 0
+	song_records.clear()
+	tutorial_completed = false
 
 func add_run_results(score: int, max_combo: int, accuracy: float, songers: int, xp: int) -> void:
 	total_songers += maxi(songers, 0)
@@ -199,18 +222,19 @@ func to_dictionary() -> Dictionary:
 		"total_chests_opened": total_chests_opened,
 		"recent_songs": recent_songs,
 		"audio_offset_ms": audio_offset_ms,
-		"song_records": song_records
+		"song_records": song_records,
+		"tutorial_completed": tutorial_completed
 	}
 	return data
 
 func from_dictionary(data: Dictionary) -> void:
+	reset_to_defaults()
 	total_songers = int(data.get("total_songers", 0))
 	total_xp = int(data.get("total_xp", 0))
 	games_played = int(data.get("games_played", 0))
 	best_score = int(data.get("best_score", 0))
 	best_combo = int(data.get("best_combo", 0))
 	best_accuracy = float(data.get("best_accuracy", 0.0))
-	owned_note_colors = ["purple"]
 	var saved_colors: Variant = data.get("owned_note_colors", [])
 	if saved_colors is Array:
 		for saved_color: Variant in saved_colors:
@@ -240,4 +264,5 @@ func from_dictionary(data: Dictionary) -> void:
 			var saved_record: Variant = saved_song_records_dict[record_key]
 			if saved_record is Dictionary:
 				song_records[str(record_key)] = (saved_record as Dictionary).duplicate(true)
+	tutorial_completed = bool(data.get("tutorial_completed", false))
 	recalculate_level()
