@@ -27,6 +27,8 @@ signal settings_requested
 @onready var back_to_home_button: Button = $MainContent/BackToHomeButton
 @onready var file_dialog: FileDialog = $FileDialog
 
+const BUILTIN_SONGS_MANIFEST_PATH := "res://assets/audio/songs/songs_manifest.json"
+
 func _ready() -> void:
 	test_song_button.pressed.connect(_on_test_song_pressed)
 	import_song_button.pressed.connect(_on_import_song_pressed)
@@ -68,7 +70,7 @@ func _refresh_builtin_songs() -> void:
 	var builtin_songs: Array[Dictionary] = _scan_builtin_songs()
 	if builtin_songs.is_empty():
 		var empty_label: Label = Label.new()
-		empty_label.text = "Afegeix cancons a assets/audio/songs"
+		empty_label.text = "No hi ha cancons incloses al joc.\nPosa fitxers .mp3, .wav o .ogg a assets/audio/songs/ abans d'exportar."
 		empty_label.add_theme_color_override("font_color", Color(0.62, 0.62, 0.62, 1.0))
 		empty_label.add_theme_font_size_override("font_size", 23)
 		empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -78,9 +80,38 @@ func _refresh_builtin_songs() -> void:
 		_create_builtin_song_row(song_data)
 
 func _scan_builtin_songs() -> Array[Dictionary]:
+	var manifest_songs: Array[Dictionary] = _load_builtin_songs_manifest()
+	if not manifest_songs.is_empty():
+		return manifest_songs
 	var songs: Array[Dictionary] = []
 	songs.append_array(_scan_audio_folder("res://assets/audio/songs/"))
 	songs.append_array(_scan_audio_folder("res://assets/audio/"))
+	return _dedupe_songs_by_path(songs)
+
+func _load_builtin_songs_manifest() -> Array[Dictionary]:
+	var songs: Array[Dictionary] = []
+	if not FileAccess.file_exists(BUILTIN_SONGS_MANIFEST_PATH):
+		return songs
+	var manifest_file: FileAccess = FileAccess.open(BUILTIN_SONGS_MANIFEST_PATH, FileAccess.READ)
+	if manifest_file == null:
+		return songs
+	var json: JSON = JSON.new()
+	if json.parse(manifest_file.get_as_text()) != OK or not json.data is Array:
+		return songs
+	for entry: Variant in json.data:
+		if not entry is Dictionary:
+			continue
+		var song_data: Dictionary = entry
+		var path: String = str(song_data.get("path", "")).strip_edges()
+		if not path.begins_with("res://") or not _is_supported_audio_file(path.get_file()):
+			continue
+		var title: String = str(song_data.get("title", path.get_file())).strip_edges()
+		songs.append({
+			"title": title if not title.is_empty() else _title_from_file_name(path.get_file()),
+			"path": path,
+			"source": "builtin",
+			"cover_path": str(song_data.get("cover_path", ""))
+		})
 	return _dedupe_songs_by_path(songs)
 
 func _scan_audio_folder(folder_path: String) -> Array[Dictionary]:

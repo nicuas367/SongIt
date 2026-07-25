@@ -1,0 +1,350 @@
+﻿[
+    {
+        "title":  "A la freSka - Figa Flawas",
+        "path":  "res://assets/audio/songs/A la freSka - Figa Flawas.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "ACTITUD",
+        "path":  "res://assets/audio/songs/ACTITUD.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "AMB TU",
+        "path":  "res://assets/audio/songs/AMB TU.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Bailoteo",
+        "path":  "res://assets/audio/songs/Bailoteo.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "CAFé CON RON_spotdown.org",
+        "path":  "res://assets/audio/songs/CAFé CON RON_spotdown.org.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Camila - The Tyets_ Estopa",
+        "path":  "res://assets/audio/songs/Camila - The Tyets_ Estopa.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "COM ESTÀ EL PATI",
+        "path":  "res://assets/audio/songs/COM ESTÀ EL PATI.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Compta amb mi_spotdown.org",
+        "path":  "res://assets/audio/songs/Compta amb mi_spotdown.org.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Coti remix",
+        "path":  "res://assets/audio/songs/Coti remix.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Dins del meu cap",
+        "path":  "res://assets/audio/songs/Dins del meu cap.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Divinize - ROSALÍA",
+        "path":  "res://assets/audio/songs/Divinize - ROSALÍA.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "El club de la sisena hora",
+        "path":  "res://assets/audio/songs/El club de la sisena hora.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "El meu avi - TECHNO",
+        "path":  "res://assets/audio/songs/El meu avi - TECHNO.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Els segadors (remix)",
+        "path":  "res://assets/audio/songs/Els segadors (remix).mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Es busca catalanet - Banda Neon",
+        "path":  "res://assets/audio/songs/Es busca catalanet - Banda Neon.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Estaré millor demà",
+        "path":  "res://assets/audio/songs/Estaré millor demà.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Goodline",
+        "path":  "res://assets/audio/songs/Goodline.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "GRÀCIES PER TANT - La Fúmiga",
+        "path":  "res://assets/audio/songs/GRÀCIES PER TANT - La Fúmiga.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Grup de Pop",
+        "path":  "res://assets/audio/songs/Grup de Pop.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Guapíssima - Banda Neon",
+        "path":  "res://assets/audio/songs/Guapíssima - Banda Neon.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "HEM VINGUT A JUGAR",
+        "path":  "res://assets/audio/songs/HEM VINGUT A JUGAR.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Houston",
+        "path":  "res://assets/audio/songs/Houston.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "JA DORMIRÉ",
+        "path":  "res://assets/audio/songs/JA DORMIRÉ.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Jenifer",
+        "path":  "res://assets/audio/songs/Jenifer.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "La Faràndula",
+        "path":  "res://assets/audio/songs/La Faràndula.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "La Gent Que Estimo - Oques Grasses_ Rita Payés",
+        "path":  "res://assets/audio/songs/La Gent Que Estimo - Oques Grasses_ Rita Payés.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "LA MARINA STA MORENA",
+        "path":  "res://assets/audio/songs/LA MARINA STA MORENA.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "La nit està que crema",
+        "path":  "res://assets/audio/songs/La nit està que crema.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "LA PENÚLTIMA - La Fúmiga",
+        "path":  "res://assets/audio/songs/LA PENÚLTIMA - La Fúmiga.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "LA RUMBA DEL KIRIKU",
+        "path":  "res://assets/audio/songs/LA RUMBA DEL KIRIKU.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Lamine Yamal - Sexenni",
+        "path":  "res://assets/audio/songs/Lamine Yamal - Sexenni.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Lorena - BaixLlo",
+        "path":  "res://assets/audio/songs/Lorena - BaixLlo.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "M_agrades Molt - Banda Neon",
+        "path":  "res://assets/audio/songs/M_agrades Molt - Banda Neon.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Melodia del rei",
+        "path":  "res://assets/audio/songs/Melodia del rei.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "MUSSEGU",
+        "path":  "res://assets/audio/songs/MUSSEGU.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Nens Del Barri",
+        "path":  "res://assets/audio/songs/Nens Del Barri.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "NO VULL DESPERTAR - Buhos",
+        "path":  "res://assets/audio/songs/NO VULL DESPERTAR - Buhos.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Olivia",
+        "path":  "res://assets/audio/songs/Olivia.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Petar-ho",
+        "path":  "res://assets/audio/songs/Petar-ho.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Polca d’Ours - Remix",
+        "path":  "res://assets/audio/songs/Polca d’Ours - Remix.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Quan somrius",
+        "path":  "res://assets/audio/songs/Quan somrius.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Que Chévere",
+        "path":  "res://assets/audio/songs/Que Chévere.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "QUE NO S_ACABI - Figa Flawas",
+        "path":  "res://assets/audio/songs/QUE NO S_ACABI - Figa Flawas.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Que Vinguis",
+        "path":  "res://assets/audio/songs/Que Vinguis.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Rikiti",
+        "path":  "res://assets/audio/songs/Rikiti.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Sempre dempeus",
+        "path":  "res://assets/audio/songs/Sempre dempeus.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Serà perquè t_estimo",
+        "path":  "res://assets/audio/songs/Serà perquè t_estimo.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "SOLUCIONS i NO PROBLEMES",
+        "path":  "res://assets/audio/songs/SOLUCIONS i NO PROBLEMES.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "SORT DE TU - Oques Grasses",
+        "path":  "res://assets/audio/songs/SORT DE TU - Oques Grasses.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Supernova",
+        "path":  "res://assets/audio/songs/Supernova.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Sweet Caroline",
+        "path":  "res://assets/audio/songs/Sweet Caroline.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Tàndem - The Tyets",
+        "path":  "res://assets/audio/songs/Tàndem - The Tyets.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "test_song",
+        "path":  "res://assets/audio/songs/test_song.ogg",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Tobogan",
+        "path":  "res://assets/audio/songs/Tobogan.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Today is the day",
+        "path":  "res://assets/audio/songs/Today is the day.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Vaya Liada",
+        "path":  "res://assets/audio/songs/Vaya Liada.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Victory",
+        "path":  "res://assets/audio/songs/Victory.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    },
+    {
+        "title":  "Xinu xanu",
+        "path":  "res://assets/audio/songs/Xinu xanu.mp3",
+        "source":  "builtin",
+        "cover_path":  ""
+    }
+]
