@@ -14,6 +14,24 @@ default_color = Color(1, 1, 1, 1)
 z_index = 1
 color = Color(0.478431, 0.207843, 1, 1)
 
+[node name="DragPath" type="Line2D" parent="."]
+z_index = 0
+visible = false
+width = 14.0
+default_color = Color(1, 1, 1, 0.4)
+
+[node name="DragProgressPath" type="Line2D" parent="."]
+z_index = 1
+visible = false
+width = 14.0
+default_color = Color(1, 0.831373, 0.278431, 1)
+
+[node name="DragEndCircle" type="Line2D" parent="."]
+z_index = 2
+visible = false
+width = 7.0
+default_color = Color(1, 1, 1, 1)
+
 [node name="HoldProgressCircle" type="Line2D" parent="."]
 z_index = 3
 visible = false

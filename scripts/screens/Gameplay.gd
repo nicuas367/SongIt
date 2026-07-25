@@ -38,6 +38,8 @@ var miss_count: int = 0
 var active_hold_note: RhythmNote = null
 var active_hold_pointer_id: int = -1
 var active_double_note: RhythmNote = null
+var active_drag_note: RhythmNote = null
+var active_drag_pointer_id: int = -1
 var approach_time: float = 1.2
 var song_time: float = 0.0
 var fallback_song_time: float = 0.0
@@ -97,6 +99,12 @@ func _input(event: InputEvent) -> void:
 			return
 	if is_paused or not is_playing:
 		return
+	if event is InputEventScreenDrag:
+		_update_active_drag(event.position, event.index)
+		return
+	if event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+		_update_active_drag(event.position, -1)
+		return
 	var press_position: Vector2 = Vector2.ZERO
 	var pointer_id: int = -1
 	var is_input_event: bool = false
@@ -114,6 +122,8 @@ func _input(event: InputEvent) -> void:
 	if not is_input_event:
 		return
 	if is_pressed:
+		if active_drag_note != null and is_instance_valid(active_drag_note):
+			return
 		if active_double_note != null and is_instance_valid(active_double_note):
 			active_double_note.judge_press()
 			return
@@ -122,7 +132,10 @@ func _input(event: InputEvent) -> void:
 		active_double_note = null
 		_try_press_note_at_position(press_position, pointer_id)
 	else:
-		_try_release_hold(pointer_id)
+		if active_drag_note != null and is_instance_valid(active_drag_note):
+			_try_release_drag(press_position, pointer_id)
+		else:
+			_try_release_hold(pointer_id)
 
 func _try_press_note_at_position(press_position: Vector2, pointer_id: int) -> void:
 	var best_note: RhythmNote = null
@@ -135,15 +148,41 @@ func _try_press_note_at_position(press_position: Vector2, pointer_id: int) -> vo
 			best_distance = distance
 			best_note = note
 	if best_note != null:
-		if best_note.note_type == "hold":
-			active_hold_note = best_note
-			active_hold_pointer_id = pointer_id
-			best_note.start_hold(song_time)
-		elif best_note.note_type == "double":
-			active_double_note = best_note
-			best_note.judge_press()
-		else:
-			best_note.judge_press()
+		match best_note.note_type:
+			"drag":
+				if best_note.start_drag(song_time, press_position):
+					active_drag_note = best_note
+					active_drag_pointer_id = pointer_id
+			"hold":
+				active_hold_note = best_note
+				active_hold_pointer_id = pointer_id
+				best_note.start_hold(song_time)
+			"double":
+				active_double_note = best_note
+				best_note.judge_press()
+			_:
+				best_note.judge_press()
+
+func _update_active_drag(pointer_position: Vector2, pointer_id: int) -> void:
+	if active_drag_note == null or not is_instance_valid(active_drag_note):
+		active_drag_note = null
+		active_drag_pointer_id = -1
+		return
+	if active_drag_pointer_id != -1 and pointer_id != active_drag_pointer_id:
+		return
+	var drag_note: RhythmNote = active_drag_note
+	drag_note.update_drag(song_time, pointer_position)
+	if active_drag_note == drag_note and drag_note.was_judged:
+		active_drag_note = null
+		active_drag_pointer_id = -1
+
+func _try_release_drag(pointer_position: Vector2, pointer_id: int) -> void:
+	if active_drag_pointer_id != -1 and pointer_id != active_drag_pointer_id:
+		return
+	if active_drag_note != null and is_instance_valid(active_drag_note):
+		active_drag_note.release_drag(song_time, pointer_position)
+	active_drag_note = null
+	active_drag_pointer_id = -1
 
 func _try_release_hold(pointer_id: int) -> void:
 	if active_hold_pointer_id != -1 and pointer_id != active_hold_pointer_id:
@@ -165,6 +204,8 @@ func _prepare_game() -> void:
 	active_hold_note = null
 	active_hold_pointer_id = -1
 	active_double_note = null
+	active_drag_note = null
+	active_drag_pointer_id = -1
 	note_index = 0
 	song_time = 0.0
 	fallback_song_time = 0.0
@@ -295,14 +336,24 @@ func _spawn_note(note_data: NoteData) -> void:
 		lerpf(margin_x, viewport_size.x - margin_x, note_data.normalized_position.x),
 		lerpf(280.0, viewport_size.y - 240.0, note_data.normalized_position.y)
 	)
+	var drag_end_position: Vector2 = Vector2.ZERO
+	if note_data.note_type == "drag":
+		drag_end_position = Vector2(
+			lerpf(margin_x, viewport_size.x - margin_x, note_data.drag_end_position.x),
+			lerpf(280.0, viewport_size.y - 240.0, note_data.drag_end_position.y)
+		)
 	note.setup(
 		note_data.time,
 		spawn_position,
 		approach_time,
 		equipped_note_color,
 		note_data.note_type,
-		note_data.duration
+		note_data.duration,
+		drag_end_position,
+		note_data.drag_duration
 	)
+	if note_data.note_type == "drag":
+		note.drag_tolerance = _get_drag_tolerance(viewport_size)
 	notes_layer.add_child(note)
 	note.note_hit.connect(_on_note_hit)
 	note.note_missed.connect(_on_note_missed)
@@ -316,6 +367,9 @@ func _update_active_notes() -> void:
 				active_hold_pointer_id = -1
 			if active_double_note == note:
 				active_double_note = null
+			if active_drag_note == note:
+				active_drag_note = null
+				active_drag_pointer_id = -1
 			active_notes.erase(note)
 			continue
 		note.update_note(song_time)
@@ -332,6 +386,9 @@ func _on_note_hit(result: String, score_value: int, note: Node) -> void:
 			active_hold_pointer_id = -1
 		if active_double_note == rhythm_note:
 			active_double_note = null
+		if active_drag_note == rhythm_note:
+			active_drag_note = null
+			active_drag_pointer_id = -1
 	match result:
 		"Perfect":
 			_spawn_hit_effect(effect_position, PERFECT_COLOR)
@@ -357,6 +414,9 @@ func _on_note_missed(note: Node) -> void:
 			active_hold_pointer_id = -1
 		if active_double_note == rhythm_note:
 			active_double_note = null
+		if active_drag_note == rhythm_note:
+			active_drag_note = null
+			active_drag_pointer_id = -1
 	_spawn_hit_effect(effect_position, MISS_COLOR)
 	_register_miss()
 
@@ -364,6 +424,16 @@ func _spawn_hit_effect(effect_position: Vector2, color: Color) -> void:
 	var effect: HitEffect = HIT_EFFECT_SCENE.instantiate() as HitEffect
 	notes_layer.add_child(effect)
 	effect.setup(effect_position, color)
+
+func _get_drag_tolerance(viewport_size: Vector2) -> float:
+	var base_tolerance: float = clampf(minf(viewport_size.x, viewport_size.y) * 0.07, 65.0, 90.0)
+	match GameState.difficulty:
+		"Practice", "Pràctica", "Fàcil":
+			return minf(base_tolerance + 10.0, 96.0)
+		"Expert":
+			return maxf(base_tolerance - 5.0, 65.0)
+		_:
+			return base_tolerance
 
 func _register_success(base_score: int, label: String) -> void:
 	combo += 1
@@ -483,6 +553,7 @@ func _pause_game() -> void:
 		return
 	is_paused = true
 	is_playing = false
+	_cancel_active_drag()
 	if has_audio:
 		audio_player.stream_paused = true
 	pause_overlay.visible = true
@@ -534,6 +605,7 @@ func _on_exit_to_menu_pressed() -> void:
 	main_menu_requested.emit()
 
 func _clear_active_notes() -> void:
+	_cancel_active_drag()
 	active_hold_note = null
 	active_hold_pointer_id = -1
 	active_double_note = null
@@ -541,3 +613,11 @@ func _clear_active_notes() -> void:
 		if is_instance_valid(note):
 			note.queue_free()
 	active_notes.clear()
+
+func _cancel_active_drag() -> void:
+	if active_drag_note != null and is_instance_valid(active_drag_note):
+		active_drag_note.cancel_drag()
+		active_notes.erase(active_drag_note)
+		active_drag_note.queue_free()
+	active_drag_note = null
+	active_drag_pointer_id = -1

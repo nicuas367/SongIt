@@ -5,6 +5,8 @@ const HOLD_PRE_BUFFER: float = 0.15
 const HOLD_POST_BUFFER: float = 0.25
 const DOUBLE_PRE_BUFFER: float = 0.10
 const DOUBLE_POST_BUFFER: float = 0.45
+const DRAG_PRE_BUFFER: float = 0.10
+const DRAG_POST_BUFFER: float = 0.20
 const MIN_TAP_GAP: float = 0.32
 const MIN_DOUBLE_GAP: float = 0.65
 const MIN_AFTER_DOUBLE_GAP: float = 0.55
@@ -210,6 +212,19 @@ static func _get_hold_duration(rng: RandomNumberGenerator, difficulty: String) -
 			return rng.randf_range(0.60, 1.25)
 		_:
 			return rng.randf_range(0.50, 0.90)
+
+static func _get_drag_duration(rng: RandomNumberGenerator, difficulty: String) -> float:
+	match _get_difficulty_key(difficulty):
+		"easy":
+			return rng.randf_range(0.45, 0.65)
+		"normal":
+			return rng.randf_range(0.50, 0.80)
+		"hard":
+			return rng.randf_range(0.55, 0.95)
+		"expert":
+			return rng.randf_range(0.60, 1.05)
+		_:
+			return 0.0
 	match difficulty:
 		"FÃ cil":
 			return rng.randf_range(0.6, 0.9)
@@ -254,10 +269,10 @@ static func _get_difficulty_key(difficulty: String) -> String:
 		return "practice"
 	if normalized == "expert":
 		return "expert"
-	if normalized.contains("cil"):
-		return "easy"
 	if normalized.contains("dif") or normalized.contains("hard"):
 		return "hard"
+	if normalized.contains("cil"):
+		return "easy"
 	return "normal"
 
 static func _pick_phrase_pattern_type(rng: RandomNumberGenerator, difficulty: String) -> String:
@@ -479,28 +494,36 @@ static func _get_after_double_gap_for_difficulty(difficulty: String) -> float:
 static func _get_special_note_targets(difficulty: String, total_notes: int) -> Dictionary:
 	var hold_ratio: float = 0.0
 	var double_ratio: float = 0.0
+	var drag_ratio: float = 0.0
 	match _get_difficulty_key(difficulty):
 		"practice":
 			hold_ratio = 0.03
 			double_ratio = 0.0
+			drag_ratio = 0.0
 		"easy":
 			hold_ratio = 0.06
 			double_ratio = 0.04
+			drag_ratio = 0.03
 		"normal":
 			hold_ratio = 0.12
 			double_ratio = 0.10
+			drag_ratio = 0.08
 		"hard":
 			hold_ratio = 0.18
 			double_ratio = 0.15
+			drag_ratio = 0.13
 		"expert":
 			hold_ratio = 0.24
 			double_ratio = 0.20
+			drag_ratio = 0.18
 		_:
 			hold_ratio = 0.12
 			double_ratio = 0.10
+			drag_ratio = 0.08
 	return {
 		"min_hold": int(floor(float(total_notes) * hold_ratio)),
-		"min_double": int(floor(float(total_notes) * double_ratio))
+		"min_double": int(floor(float(total_notes) * double_ratio)),
+		"min_drag": int(floor(float(total_notes) * drag_ratio))
 	}
 
 static func _is_target_time_valid(
@@ -540,6 +563,16 @@ static func _is_target_time_valid(
 			var candidate_double_end: float = candidate_time + _get_after_double_gap_for_difficulty(difficulty)
 			if existing_note.time >= candidate_double_start and existing_note.time <= candidate_double_end:
 				return false
+		if existing_note.note_type == "drag":
+			var existing_drag_start: float = existing_note.time - DRAG_PRE_BUFFER
+			var existing_drag_end: float = existing_note.time + existing_note.drag_duration + DRAG_POST_BUFFER
+			if candidate_time >= existing_drag_start and candidate_time <= existing_drag_end:
+				return false
+		if candidate_type == "drag":
+			var candidate_drag_start: float = candidate_time - DRAG_PRE_BUFFER
+			var candidate_drag_end: float = candidate_time + candidate_duration + DRAG_POST_BUFFER
+			if existing_note.time >= candidate_drag_start and existing_note.time <= candidate_drag_end:
+				return false
 	return true
 
 static func _can_note_be_type(
@@ -547,37 +580,119 @@ static func _can_note_be_type(
 	new_type: String,
 	new_duration: float,
 	notes: Array[NoteData],
-	difficulty: String
+	difficulty: String,
+	drag_end_position: Vector2 = Vector2.ZERO
 ) -> bool:
 	if note_index < 0 or note_index >= notes.size():
 		return false
 	var candidate: NoteData = notes[note_index]
 	var other_notes: Array[NoteData] = []
+	var prunable_tap_indices: Array[int] = _get_prunable_tap_indices(
+		note_index,
+		new_type,
+		new_duration,
+		notes,
+		difficulty
+	)
 	for index: int in range(notes.size()):
-		if index != note_index:
-			other_notes.append(notes[index])
+		if index == note_index or index in prunable_tap_indices:
+			continue
+		other_notes.append(notes[index])
 	if not _is_target_time_valid(candidate.time, new_type, new_duration, other_notes, difficulty):
 		return false
 	if not _is_position_valid_nearby(candidate.time, candidate.normalized_position, other_notes, new_type):
 		return false
+	if new_type == "drag" and not _is_drag_endpoint_valid(
+		candidate.time,
+		candidate.normalized_position,
+		drag_end_position,
+		other_notes
+	):
+		return false
 	return true
+
+static func _get_prunable_tap_indices(
+	note_index: int,
+	new_type: String,
+	new_duration: float,
+	notes: Array[NoteData],
+	difficulty: String
+) -> Array[int]:
+	var indices: Array[int] = []
+	if note_index < 0 or note_index >= notes.size():
+		return indices
+	var candidate_time: float = notes[note_index].time
+	var lock_start: float = candidate_time
+	var lock_end: float = candidate_time
+	match new_type:
+		"hold":
+			lock_start = candidate_time - _get_before_hold_gap_for_difficulty(difficulty)
+			lock_end = candidate_time + new_duration + _get_after_hold_gap_for_difficulty(difficulty)
+		"double":
+			lock_start = candidate_time - MIN_BEFORE_DOUBLE_GAP
+			lock_end = candidate_time + _get_after_double_gap_for_difficulty(difficulty)
+		"drag":
+			lock_start = candidate_time - DRAG_PRE_BUFFER
+			lock_end = candidate_time + new_duration + DRAG_POST_BUFFER
+		_:
+			return indices
+	for index: int in range(notes.size()):
+		if index == note_index:
+			continue
+		var note: NoteData = notes[index]
+		if note.note_type == "tap" and note.time >= lock_start and note.time <= lock_end:
+			indices.append(index)
+	return indices
+
+static func _remove_notes_at_indices(notes: Array[NoteData], indices: Array[int]) -> void:
+	indices.sort()
+	indices.reverse()
+	for index: int in indices:
+		if index >= 0 and index < notes.size():
+			notes.remove_at(index)
+
+static func _trim_excess_special_type(
+	notes: Array[NoteData],
+	note_type: String,
+	target_ratio: float,
+	rng: RandomNumberGenerator
+) -> void:
+	var type_indices: Array[int] = []
+	for index: int in range(notes.size()):
+		if notes[index].note_type == note_type:
+			type_indices.append(index)
+	var target_count: int = int(ceil(float(notes.size()) * target_ratio))
+	if type_indices.size() <= target_count:
+		return
+	_shuffle_int_array(type_indices, rng)
+	var demote_count: int = type_indices.size() - target_count
+	for offset: int in range(demote_count):
+		var note: NoteData = notes[type_indices[offset]]
+		note.note_type = "tap"
+		note.duration = 0.0
+		note.drag_end_position = Vector2.ZERO
+		note.drag_duration = 0.0
 
 static func _count_note_types(notes: Array[NoteData]) -> Dictionary:
 	var tap_count: int = 0
 	var hold_count: int = 0
 	var double_count: int = 0
+	var drag_count: int = 0
 	for note: NoteData in notes:
 		match note.note_type:
 			"hold":
 				hold_count += 1
 			"double":
 				double_count += 1
+			"drag":
+				drag_count += 1
 			_:
 				tap_count += 1
 	return {
 		"tap": tap_count,
 		"hold": hold_count,
-		"double": double_count
+		"double": double_count,
+		"drag": drag_count
 	}
 
 static func _get_upgrade_candidate_indices(notes: Array[NoteData], song_length: float) -> Array[int]:
@@ -613,30 +728,61 @@ static func _try_upgrade_notes_to_type(
 ) -> void:
 	var counts: Dictionary = _count_note_types(notes)
 	var current_count: int = int(counts.get(target_type, 0))
-	if current_count >= target_count:
+	var initial_size: int = notes.size()
+	var target_ratio: float = float(target_count) / maxf(float(initial_size), 1.0)
+	if target_ratio <= 0.0:
 		return
 	var attempts: int = 0
-	var max_upgrade_attempts: int = maxi(notes.size() * 3, 1)
-	while current_count < target_count and attempts < max_upgrade_attempts:
+	var max_upgrade_attempts: int = maxi(notes.size() * 5, 1)
+	while attempts < max_upgrade_attempts:
+		var adjusted_target_count: int = int(floor(float(notes.size()) * target_ratio))
+		if current_count >= adjusted_target_count:
+			return
 		var candidates: Array[int] = _get_upgrade_candidate_indices(notes, song_length)
 		if candidates.is_empty():
 			return
 		_shuffle_int_array(candidates, rng)
+		var upgraded_this_pass: bool = false
 		for candidate_index: int in candidates:
-			if current_count >= target_count or attempts >= max_upgrade_attempts:
+			if attempts >= max_upgrade_attempts:
 				break
 			attempts += 1
 			var note: NoteData = notes[candidate_index]
-			var duration_attempts: int = 4 if target_type == "hold" else 1
+			var duration_attempts: int = 12 if target_type == "drag" else (4 if target_type == "hold" else 1)
 			for _duration_attempt: int in range(duration_attempts):
-				var new_duration: float = _get_hold_duration(rng, difficulty) if target_type == "hold" else 0.0
+				var new_duration: float = 0.0
+				var new_drag_end_position: Vector2 = Vector2.ZERO
+				if target_type == "hold":
+					new_duration = _get_hold_duration(rng, difficulty)
+				elif target_type == "drag":
+					new_duration = _get_drag_duration(rng, difficulty)
+					new_drag_end_position = _generate_drag_end_position(rng, note.normalized_position)
 				if target_type == "hold" and song_length > 0.0 and note.time + new_duration + _get_after_hold_gap_for_difficulty(difficulty) > song_length - 0.5:
 					continue
-				if _can_note_be_type(candidate_index, target_type, new_duration, notes, difficulty):
+				if target_type == "drag" and song_length > 0.0 and note.time + new_duration + DRAG_POST_BUFFER > song_length - 0.5:
+					continue
+				if _can_note_be_type(candidate_index, target_type, new_duration, notes, difficulty, new_drag_end_position):
+					var prunable_tap_indices: Array[int] = _get_prunable_tap_indices(
+						candidate_index,
+						target_type,
+						new_duration,
+						notes,
+						difficulty
+					)
 					note.note_type = target_type
-					note.duration = new_duration
+					if target_type == "hold":
+						note.duration = new_duration
+					elif target_type == "drag":
+						note.drag_end_position = new_drag_end_position
+						note.drag_duration = new_duration
+					_remove_notes_at_indices(notes, prunable_tap_indices)
 					current_count += 1
+					upgraded_this_pass = true
 					break
+			if upgraded_this_pass:
+				break
+		if not upgraded_this_pass:
+			return
 
 static func _upgrade_notes_to_special_types(
 	notes: Array[NoteData],
@@ -649,12 +795,29 @@ static func _upgrade_notes_to_special_types(
 	var targets: Dictionary = _get_special_note_targets(difficulty, notes.size())
 	var min_hold: int = int(targets.get("min_hold", 0))
 	var min_double: int = int(targets.get("min_double", 0))
+	var min_drag: int = int(targets.get("min_drag", 0))
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash(seed_text + difficulty + "special_upgrades")
-	_try_upgrade_notes_to_type(notes, difficulty, song_length, rng, "hold", min_hold)
+	_try_upgrade_notes_to_type(notes, difficulty, song_length, rng, "drag", min_drag)
 	_try_upgrade_notes_to_type(notes, difficulty, song_length, rng, "double", min_double)
+	_try_upgrade_notes_to_type(notes, difficulty, song_length, rng, "hold", min_hold)
+	var drag_ratio: float = float(min_drag) / maxf(float(notes.size()), 1.0)
+	match _get_difficulty_key(difficulty):
+		"easy":
+			drag_ratio = 0.03
+		"normal":
+			drag_ratio = 0.08
+		"hard":
+			drag_ratio = 0.13
+		"expert":
+			drag_ratio = 0.18
+		_:
+			drag_ratio = 0.0
+	_trim_excess_special_type(notes, "drag", drag_ratio, rng)
 
 static func _get_min_position_distance_for_types(candidate_type: String, existing_type: String) -> float:
+	if candidate_type == "drag" or existing_type == "drag":
+		return 0.34
 	if candidate_type == "hold" or existing_type == "hold":
 		return 0.32
 	if candidate_type == "double" or existing_type == "double":
@@ -698,30 +861,81 @@ static func _pick_random_valid_position(
 		"position": Vector2.ZERO
 	}
 
+static func _generate_drag_end_position(rng: RandomNumberGenerator, start_position: Vector2) -> Vector2:
+	for _attempt: int in range(12):
+		var candidate: Vector2 = Vector2(
+			rng.randf_range(0.18, 0.82),
+			rng.randf_range(0.25, 0.78)
+		)
+		var offset: Vector2 = candidate - start_position
+		var distance: float = offset.length()
+		if distance < 0.22 or distance > 0.45:
+			continue
+		if absf(offset.x) < 0.10 and absf(offset.y) > 0.28:
+			continue
+		return candidate
+	return Vector2.ZERO
+
+static func _is_drag_endpoint_valid(
+	candidate_time: float,
+	start_position: Vector2,
+	end_position: Vector2,
+	other_notes: Array[NoteData]
+) -> bool:
+	if end_position == Vector2.ZERO:
+		return false
+	if end_position.x < 0.18 or end_position.x > 0.82 or end_position.y < 0.25 or end_position.y > 0.78:
+		return false
+	var distance: float = start_position.distance_to(end_position)
+	if distance < 0.22 or distance > 0.45:
+		return false
+	var midpoint: Vector2 = start_position.lerp(end_position, 0.5)
+	for existing_note: NoteData in other_notes:
+		if absf(candidate_time - existing_note.time) >= 1.2:
+			continue
+		if end_position.distance_to(existing_note.normalized_position) < 0.22:
+			return false
+		if midpoint.distance_to(existing_note.normalized_position) < 0.16:
+			return false
+		if existing_note.note_type == "drag":
+			if end_position.distance_to(existing_note.drag_end_position) < 0.22:
+				return false
+			if midpoint.distance_to(existing_note.normalized_position.lerp(existing_note.drag_end_position, 0.5)) < 0.18:
+				return false
+	return true
+
 static func _print_note_mix(notes: Array[NoteData], tap_count: int, hold_count: int, double_count: int, difficulty: String) -> void:
 	var targets: Dictionary = _get_special_note_targets(difficulty, notes.size())
 	var min_hold: int = int(targets.get("min_hold", 0))
 	var min_double: int = int(targets.get("min_double", 0))
+	var min_drag: int = int(targets.get("min_drag", 0))
+	var drag_count: int = int(_count_note_types(notes).get("drag", 0))
 	print("Old tap-only feeling mode restored")
 	print("Multiple visible notes allowed, impossible inputs blocked")
 	print("Generated notes total: ", notes.size())
 	print("Tap notes: ", tap_count)
 	print("Hold notes: ", hold_count)
 	print("Double notes: ", double_count)
+	print("Drag notes: ", drag_count)
 	print("Special upgrade targets:")
 	print("Target Hold: ", min_hold)
 	print("Target Double: ", min_double)
+	print("Target Drag: ", min_drag)
 	print("Final Tap notes: ", tap_count)
 	print("Final Hold notes: ", hold_count)
 	print("Final Double notes: ", double_count)
+	print("Final Drag notes: ", drag_count)
 	if hold_count < min_hold:
 		print("Warning: Hold target not fully reached. Wanted ", min_hold, " got ", hold_count)
 	if double_count < min_double:
 		print("Warning: Double target not fully reached. Wanted ", min_double, " got ", double_count)
-	print("Hold ratio: ", float(hold_count) / maxf(float(tap_count + hold_count + double_count), 1.0))
-	var total_notes: int = tap_count + hold_count + double_count
+	if drag_count < min_drag:
+		print("Warning: Drag target not fully reached. Wanted ", min_drag, " got ", drag_count)
+	print("Hold ratio: ", float(hold_count) / maxf(float(tap_count + hold_count + double_count + drag_count), 1.0))
+	var total_notes: int = tap_count + hold_count + double_count + drag_count
 	if total_notes > 0:
 		print("Double ratio: ", float(double_count) / float(total_notes))
+		print("Drag ratio: ", float(drag_count) / float(total_notes))
 
 static func _debug_validate_no_impossible_inputs(notes: Array[NoteData], difficulty: String) -> void:
 	var tap_gap: float = _get_tap_gap_for_difficulty(difficulty)
@@ -757,6 +971,16 @@ static func _debug_validate_no_impossible_inputs(notes: Array[NoteData], difficu
 				var right_double_end: float = right_note.time + _get_after_double_gap_for_difficulty(difficulty)
 				if left_note.time >= right_double_start and left_note.time <= right_double_end:
 					push_error("DOUBLE LOCK CONFLICT: note at " + str(left_note.time) + " inside double from " + str(right_double_start) + " to " + str(right_double_end))
+			if left_note.note_type == "drag":
+				var left_drag_start: float = left_note.time - DRAG_PRE_BUFFER
+				var left_drag_end: float = left_note.time + left_note.drag_duration + DRAG_POST_BUFFER
+				if right_note.time >= left_drag_start and right_note.time <= left_drag_end:
+					push_error("DRAG LOCK CONFLICT: note at " + str(right_note.time) + " inside drag from " + str(left_drag_start) + " to " + str(left_drag_end))
+			if right_note.note_type == "drag":
+				var right_drag_start: float = right_note.time - DRAG_PRE_BUFFER
+				var right_drag_end: float = right_note.time + right_note.drag_duration + DRAG_POST_BUFFER
+				if left_note.time >= right_drag_start and left_note.time <= right_drag_end:
+					push_error("DRAG LOCK CONFLICT: note at " + str(left_note.time) + " inside drag from " + str(right_drag_start) + " to " + str(right_drag_end))
 			if time_diff < 1.2:
 				var min_distance: float = _get_min_position_distance_for_types(left_note.note_type, right_note.note_type)
 				if left_note.normalized_position.distance_to(right_note.normalized_position) < min_distance:

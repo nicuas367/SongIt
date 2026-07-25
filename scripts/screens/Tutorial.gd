@@ -21,11 +21,13 @@ const RHYTHM_NOTE_SCENE: PackedScene = preload("res://scenes/gameplay/RhythmNote
 const NOTE_COLOR: Color = Color("#7A35FF")
 const NOTE_APPROACH_TIME: float = 1.2
 const HOLD_DURATION: float = 1.1
+const DRAG_DURATION: float = 0.75
 
 var current_step: int = 0
 var lesson_time: float = 0.0
 var active_note: RhythmNote = null
 var active_hold_pointer_id: int = -1
+var active_drag_pointer_id: int = -1
 var lesson_locked: bool = false
 
 func _ready() -> void:
@@ -53,6 +55,12 @@ func _input(event: InputEvent) -> void:
 		return
 	if active_note == null or lesson_locked:
 		return
+	if event is InputEventScreenDrag:
+		_handle_drag_motion(event.position, event.index)
+		return
+	if event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+		_handle_drag_motion(event.position, -1)
+		return
 	var press_position: Vector2 = Vector2.ZERO
 	var pointer_id: int = -1
 	var is_pointer_event: bool = false
@@ -71,7 +79,10 @@ func _input(event: InputEvent) -> void:
 	if is_pressed:
 		_handle_note_press(press_position, pointer_id)
 	else:
-		_handle_hold_release(pointer_id)
+		if active_note.note_type == "drag":
+			_handle_drag_release(press_position, pointer_id)
+		else:
+			_handle_hold_release(pointer_id)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_inside_tree():
@@ -86,6 +97,9 @@ func _handle_note_press(press_position: Vector2, pointer_id: int) -> void:
 	if active_note.global_position.distance_to(press_position) > active_note.hit_radius:
 		return
 	match active_note.note_type:
+		"drag":
+			if active_note.start_drag(lesson_time, press_position):
+				active_drag_pointer_id = pointer_id
 		"hold":
 			active_hold_pointer_id = pointer_id
 			active_note.start_hold(lesson_time)
@@ -93,6 +107,21 @@ func _handle_note_press(press_position: Vector2, pointer_id: int) -> void:
 			active_note.judge_press()
 		_:
 			active_note.judge_press()
+
+func _handle_drag_motion(pointer_position: Vector2, pointer_id: int) -> void:
+	if active_note == null or active_note.note_type != "drag" or not active_note.is_dragging:
+		return
+	if active_drag_pointer_id != -1 and pointer_id != active_drag_pointer_id:
+		return
+	active_note.update_drag(lesson_time, pointer_position)
+
+func _handle_drag_release(pointer_position: Vector2, pointer_id: int) -> void:
+	if active_note == null or active_note.note_type != "drag":
+		return
+	if active_drag_pointer_id != -1 and pointer_id != active_drag_pointer_id:
+		return
+	active_note.release_drag(lesson_time, pointer_position)
+	active_drag_pointer_id = -1
 
 func _handle_hold_release(pointer_id: int) -> void:
 	if active_note == null or active_note.note_type != "hold":
@@ -119,14 +148,16 @@ func _show_step(step: int) -> void:
 			secondary_instruction_label.text = "Practicaràs cada tipus de nota sense perdre vides."
 			action_button.text = "Començar"
 		1:
-			_setup_interactive_lesson("Pas 1 de 5", "Toca el cercle quan encaixi amb l'anell blanc.", "Un sol toc.", "tap")
+			_setup_interactive_lesson("Pas 1 de 6", "Toca el cercle quan encaixi amb l'anell blanc.", "Un sol toc.", "tap")
 		2:
-			_setup_interactive_lesson("Pas 2 de 5", "Mantén premut fins que la barra s'ompli.", "No deixis anar massa aviat.", "hold")
+			_setup_interactive_lesson("Pas 2 de 6", "Mantén premut fins que la barra s'ompli.", "No deixis anar massa aviat.", "hold")
 		3:
-			_setup_interactive_lesson("Pas 3 de 5", "Toca dues vegades ràpid.", "Els dos punts indiquen doble toc.", "double")
+			_setup_interactive_lesson("Pas 3 de 6", "Toca dues vegades ràpid.", "Els dos punts indiquen doble toc.", "double")
 		4:
+			_setup_interactive_lesson("Pas 4 de 6", "Arrossega fins al cercle final.", "No deixis anar el dit.", "drag")
+		5:
 			title_label.text = "Combo, vides i precisió"
-			step_label.text = "Pas 4 de 5"
+			step_label.text = "Pas 5 de 6"
 			instruction_label.text = "Encadena encerts per augmentar el combo."
 			secondary_instruction_label.text = "Els Miss redueixen les vides. Perfect dona més punts que Good."
 			$TutorialHUD.visible = true
@@ -134,14 +165,14 @@ func _show_step(step: int) -> void:
 			lives_label.text = "Vides: 3"
 			feedback_label.text = "Perfect  +100    Good  +60    Miss"
 			action_button.text = "Següent"
-		5:
+		6:
 			title_label.text = "Pausa"
-			step_label.text = "Pas 5 de 5"
+			step_label.text = "Pas 6 de 6"
 			instruction_label.text = "Pots pausar amb el botó de pausa, Esc o Enrere."
 			secondary_instruction_label.text = "El ritme s'atura fins que decideixis continuar."
 			pause_demo_button.visible = true
 			action_button.text = "Entès"
-		6:
+		7:
 			title_label.text = "Ja estàs preparat."
 			step_label.text = "Tutorial complet"
 			instruction_label.text = "La teva música. El teu ritme. Zero distraccions."
@@ -169,9 +200,22 @@ func _spawn_lesson_note(note_type: String) -> void:
 	_clear_active_note()
 	lesson_time = 0.0
 	active_hold_pointer_id = -1
+	active_drag_pointer_id = -1
 	active_note = RHYTHM_NOTE_SCENE.instantiate() as RhythmNote
 	var note_position: Vector2 = tutorial_play_area.size * 0.5
-	active_note.setup(NOTE_APPROACH_TIME, note_position, NOTE_APPROACH_TIME, NOTE_COLOR, note_type, HOLD_DURATION if note_type == "hold" else 0.0)
+	var drag_end_position: Vector2 = note_position + Vector2(250.0, -90.0)
+	active_note.setup(
+		NOTE_APPROACH_TIME,
+		note_position,
+		NOTE_APPROACH_TIME,
+		NOTE_COLOR,
+		note_type,
+		HOLD_DURATION if note_type == "hold" else 0.0,
+		drag_end_position if note_type == "drag" else Vector2.ZERO,
+		DRAG_DURATION if note_type == "drag" else 0.0
+	)
+	if note_type == "drag":
+		active_note.drag_tolerance = 110.0
 	active_note.note_hit.connect(_on_note_hit)
 	active_note.note_missed.connect(_on_note_missed)
 	notes_container.add_child(active_note)
@@ -181,6 +225,7 @@ func _on_note_hit(result: String, _score_value: int, note: Node) -> void:
 		return
 	active_note = null
 	active_hold_pointer_id = -1
+	active_drag_pointer_id = -1
 	if result == "Perfect" or result == "Good":
 		lesson_locked = true
 		feedback_label.text = result
@@ -194,6 +239,7 @@ func _on_note_missed(note: Node) -> void:
 		return
 	active_note = null
 	active_hold_pointer_id = -1
+	active_drag_pointer_id = -1
 	_retry_current_lesson()
 
 func _retry_current_lesson() -> void:
@@ -205,11 +251,13 @@ func _retry_current_lesson() -> void:
 			feedback_label.text = "Mantén-la una mica més"
 		3:
 			feedback_label.text = "Falta un segon toc"
+		4:
+			feedback_label.text = "No deixis anar el dit"
 	await get_tree().create_timer(0.8).timeout
-	if not is_inside_tree() or current_step < 1 or current_step > 3:
+	if not is_inside_tree() or current_step < 1 or current_step > 4:
 		return
 	lesson_locked = false
-	var note_types: Array[String] = ["", "tap", "hold", "double"]
+	var note_types: Array[String] = ["", "tap", "hold", "double", "drag"]
 	_spawn_lesson_note(note_types[current_step])
 
 func _advance_after_success(completed_step: int) -> void:
@@ -219,20 +267,25 @@ func _advance_after_success(completed_step: int) -> void:
 
 func _clear_active_note() -> void:
 	if active_note != null and is_instance_valid(active_note):
+		if active_note.note_type == "drag":
+			active_note.cancel_drag()
 		active_note.queue_free()
 	active_note = null
 	active_hold_pointer_id = -1
+	active_drag_pointer_id = -1
 
 func _on_action_pressed() -> void:
 	match current_step:
 		0:
 			_show_step(1)
-		4:
-			_show_step(5)
 		5:
 			_show_step(6)
 		6:
+			_show_step(7)
+		7:
 			_complete_and_leave()
+		4:
+			_show_step(5)
 
 func _on_skip_pressed() -> void:
 	skip_confirmation_dialog.popup_centered(Vector2i(760, 360))
