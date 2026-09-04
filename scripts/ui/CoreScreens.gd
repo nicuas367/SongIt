@@ -89,36 +89,7 @@ static func chrome(screen: Control, root: Node, active: String) -> void:
 		nav.offset_bottom = -safe.y
 	screen.resized.connect(safe_layout)
 	safe_layout.call()
-	var nav_style = SongItTheme.box(SongItTheme.BACKGROUND_ALT, 0, SongItTheme.BORDER, 12)
-	nav_style.set_border_width_all(0)
-	nav_style.border_width_top = 1
-	nav.add_theme_stylebox_override("panel", nav_style)
-	var nav_row: HBoxContainer = nav.get_node("HBoxContainer")
-	nav_row.add_theme_constant_override("separation", 8)
-	for node: Button in nav_row.get_children():
-		var selected: bool = node.name == active
-		SongItTheme.button(node, false, 120)
-		var style = SongItTheme.box(SongItTheme.PANEL if selected else Color.TRANSPARENT, 20, SongItTheme.PURPLE if selected else Color.TRANSPARENT, 0)
-		style.set_border_width_all(0)
-		style.border_width_top = 3 if selected else 0
-		node.add_theme_stylebox_override("normal", style)
-		node.add_theme_stylebox_override("disabled", SongItTheme.box(Color.TRANSPARENT, 0, Color.TRANSPARENT, 0))
-		var icon: TextureRect = node.get_node("Icon")
-		var tint: Color = SongItTheme.PURPLE_LIGHT if selected else SongItTheme.SECONDARY
-		icon.material = icon.material.duplicate()
-		icon.material.set_shader_parameter("icon_color", tint)
-		icon.modulate = Color(1, 1, 1, 0.4 if node.disabled else 1.0)
-		icon.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-		var side: float = 60 if node.name == "HomeNavButton" else 50
-		icon.offset_left = -side / 2
-		icon.offset_right = side / 2
-		icon.offset_top = 12
-		icon.offset_bottom = 12 + side
-		var caption: Label = node.get_node("Label")
-		SongItTheme.label(caption, 24, SongItTheme.MUTED if node.disabled else tint, true)
-		caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-		caption.offset_top = -39
-		caption.offset_bottom = -6
+	BottomNavStyle.apply(nav, active)
 
 static func home(screen: Control) -> void:
 	base(screen)
