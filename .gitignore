@@ -9,9 +9,11 @@ Thumbs.db
 # Playable builds are published through GitHub Releases, not committed to the repo
 dist/*.zip
 dist/*.apk
+dist/SongIt-windows/
 builds/windows/*
 builds/android/*
 builds/ui-v2/
+builds/ui-v2-review/
 
 # Keep readme/placeholder files
 !dist/README_PLAY.txt
