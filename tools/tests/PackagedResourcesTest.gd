@@ -22,6 +22,26 @@ func run() -> void:
 			push_error("Exported resource missing: " + path)
 			quit(1)
 			return
+	var saves: Node = root.get_node("SaveManager")
+	var profile_before: String = JSON.stringify(saves.profile.to_dictionary())
+	for screen_name: String in ["MainMenu", "SongLibrary", "DifficultySelect", "Gameplay", "Results"]:
+		var screen: Control = load("res://scenes/screens/" + screen_name + ".tscn").instantiate()
+		if screen_name == "Results":
+			screen.rewards_applied = true
+		root.add_child(screen)
+		screen.set_process(false)
+		await process_frame
+		if screen_name != "Gameplay" and not screen.has_node("ContentScroll"):
+			push_error("Exported UI v2 missing: " + screen_name)
+			quit(1)
+			return
+		screen.queue_free()
+		await process_frame
+	if JSON.stringify(saves.profile.to_dictionary()) != profile_before:
+		push_error("Packaged UI smoke test changed profile")
+		quit(1)
+		return
+	print("PACKAGED_UI_TEST: PASS; five redesigned screens load without saving")
 	var stream: AudioStream = load(str(manifest[0].path)) as AudioStream
 	var job = load("res://scripts/audio/MusicAnalysisJob.gd").new()
 	job.begin(stream, stream.get_length(), str(manifest[0].path), false)

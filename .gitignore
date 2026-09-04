@@ -11,6 +11,7 @@ dist/*.zip
 dist/*.apk
 builds/windows/*
 builds/android/*
+builds/ui-v2/
 
 # Keep readme/placeholder files
 !dist/README_PLAY.txt

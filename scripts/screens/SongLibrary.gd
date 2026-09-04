@@ -44,7 +44,7 @@ func _ready() -> void:
 	_refresh_builtin_songs()
 	_refresh_recent_songs()
 	_refresh_song_info()
-	_highlight_nav_button(music_nav_button)
+	CoreScreens.library(self)
 
 func _refresh_profile_summary() -> void:
 	if SaveManager.profile == null:
@@ -78,6 +78,8 @@ func _refresh_builtin_songs() -> void:
 		return
 	for song_data: Dictionary in builtin_songs:
 		_create_builtin_song_row(song_data)
+	if has_meta("builtin_count_label"):
+		get_meta("builtin_count_label").text = "Cançons del joc · " + str(builtin_songs.size())
 
 func _scan_builtin_songs() -> Array[Dictionary]:
 	var manifest_songs: Array[Dictionary] = _load_builtin_songs_manifest()
@@ -189,127 +191,9 @@ func _create_recent_song_row(song_data: Dictionary) -> void:
 func _create_builtin_song_row(song_data: Dictionary) -> void:
 	_create_song_row(song_data, builtin_songs_container, _on_builtin_song_pressed.bind(song_data.duplicate()), "Joc")
 
-func _create_song_row(song_data: Dictionary, target_container: VBoxContainer, pressed_callable: Callable, source_label_text: String) -> void:
-	var title: String = str(song_data.get("title", "Canco"))
-	var path: String = str(song_data.get("path", ""))
-	var cover_path: String = str(song_data.get("cover_path", ""))
-	var button: Button = Button.new()
-	button.custom_minimum_size = Vector2(0.0, 96.0)
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.text = ""
-	button.add_theme_stylebox_override("normal", _make_song_button_style(Color("#171717")))
-	button.add_theme_stylebox_override("hover", _make_song_button_style(Color("#2A1747")))
-	button.add_theme_stylebox_override("pressed", _make_song_button_style(Color("#7A35FF")))
-	button.pressed.connect(pressed_callable)
-	var row: HBoxContainer = HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_theme_constant_override("separation", 16)
-	row.anchor_right = 1.0
-	row.anchor_bottom = 1.0
-	row.offset_left = 12.0
-	row.offset_top = 10.0
-	row.offset_right = -12.0
-	row.offset_bottom = -10.0
-	button.add_child(row)
-	row.add_child(_create_cover_preview(cover_path))
-	var text_box: VBoxContainer = VBoxContainer.new()
-	text_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	text_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_child(text_box)
-	var title_label: Label = Label.new()
-	title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title_label.text = title
-	title_label.add_theme_color_override("font_color", Color.WHITE)
-	title_label.add_theme_font_size_override("font_size", 25)
-	title_label.text_overrun_behavior = 3
-	text_box.add_child(title_label)
-	if not source_label_text.is_empty():
-		var source_label: Label = Label.new()
-		source_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		source_label.text = source_label_text
-		source_label.add_theme_color_override("font_color", Color("#D8C8FF"))
-		source_label.add_theme_font_size_override("font_size", 16)
-		text_box.add_child(source_label)
-	var path_label: Label = Label.new()
-	path_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	path_label.text = path
-	path_label.add_theme_color_override("font_color", Color(0.62, 0.62, 0.62, 1.0))
-	path_label.add_theme_font_size_override("font_size", 17)
-	path_label.text_overrun_behavior = 3
-	text_box.add_child(path_label)
-	target_container.add_child(button)
+func _create_song_row(song_data: Dictionary, target_container: VBoxContainer, pressed_callable: Callable, _source_label_text: String) -> void:
+	target_container.add_child(SongItTheme.song_button(song_data, pressed_callable))
 
-func _create_cover_preview(cover_path: String) -> Control:
-	var panel: PanelContainer = PanelContainer.new()
-	panel.custom_minimum_size = Vector2(72.0, 72.0)
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_theme_stylebox_override("panel", _make_cover_style())
-	var texture: Texture2D = _load_cover_texture(cover_path)
-	if texture != null:
-		var texture_rect: TextureRect = TextureRect.new()
-		texture_rect.custom_minimum_size = Vector2(72.0, 72.0)
-		texture_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		texture_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		texture_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		texture_rect.texture = texture
-		panel.add_child(texture_rect)
-		return panel
-	var placeholder: Label = Label.new()
-	placeholder.custom_minimum_size = Vector2(72.0, 72.0)
-	placeholder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	placeholder.text = "♪"
-	placeholder.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	placeholder.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	placeholder.add_theme_color_override("font_color", Color("#D8C8FF"))
-	placeholder.add_theme_font_size_override("font_size", 34)
-	panel.add_child(placeholder)
-	return panel
-
-func _load_cover_texture(cover_path: String) -> Texture2D:
-	var clean_cover_path: String = cover_path.strip_edges()
-	if clean_cover_path.is_empty():
-		return null
-	if not FileAccess.file_exists(clean_cover_path):
-		return null
-	var image: Image = Image.new()
-	if image.load(clean_cover_path) != OK:
-		return null
-	return ImageTexture.create_from_image(image)
-
-func _make_cover_style() -> StyleBoxFlat:
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color("#24133D")
-	style.corner_radius_top_left = 10
-	style.corner_radius_top_right = 10
-	style.corner_radius_bottom_right = 10
-	style.corner_radius_bottom_left = 10
-	return style
-
-func _make_song_button_style(color: Color) -> StyleBoxFlat:
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = color
-	style.corner_radius_top_left = 14
-	style.corner_radius_top_right = 14
-	style.corner_radius_bottom_right = 14
-	style.corner_radius_bottom_left = 14
-	style.content_margin_left = 18.0
-	style.content_margin_top = 10.0
-	style.content_margin_right = 18.0
-	style.content_margin_bottom = 10.0
-	return style
-
-func _highlight_nav_button(button: Button) -> void:
-	var active_style: StyleBoxFlat = StyleBoxFlat.new()
-	active_style.bg_color = Color("#7A35FF")
-	active_style.corner_radius_top_left = 18
-	active_style.corner_radius_top_right = 18
-	active_style.corner_radius_bottom_right = 18
-	active_style.corner_radius_bottom_left = 18
-	button.add_theme_stylebox_override("normal", active_style)
-	button.add_theme_stylebox_override("hover", active_style)
-	button.add_theme_stylebox_override("pressed", active_style)
 
 func _select_song(title: String, path: String) -> void:
 	GameState.song_title = title
@@ -318,7 +202,7 @@ func _select_song(title: String, path: String) -> void:
 	_refresh_song_info()
 
 func _on_test_song_pressed() -> void:
-	_select_song("Test Song", "res://assets/audio/test_song.ogg")
+	_select_song("Test Song", "res://assets/audio/songs/test_song.ogg")
 	song_selected.emit()
 
 func _on_import_song_pressed() -> void:

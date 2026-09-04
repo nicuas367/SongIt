@@ -20,10 +20,10 @@ signal restart_requested
 
 const RHYTHM_NOTE_SCENE: PackedScene = preload("res://scenes/gameplay/RhythmNote.tscn")
 const HIT_EFFECT_SCENE: PackedScene = preload("res://scenes/gameplay/HitEffect.tscn")
-const TEST_SONG_PATH: String = "res://assets/audio/test_song.ogg"
-const PERFECT_COLOR: Color = Color("#A855FF")
-const GOOD_COLOR: Color = Color("#FFFFFF")
-const MISS_COLOR: Color = Color("#FF4D6D")
+const TEST_SONG_PATH: String = "res://assets/audio/songs/test_song.ogg"
+const PERFECT_COLOR: Color = SongItTheme.PERFECT
+const GOOD_COLOR: Color = SongItTheme.GOOD
+const MISS_COLOR: Color = SongItTheme.MISS
 
 var song_map: Array[NoteData] = []
 var active_notes: Array[RhythmNote] = []
@@ -65,6 +65,7 @@ func _ready() -> void:
 	exit_to_menu_button.pressed.connect(_on_exit_to_menu_pressed)
 	audio_player.finished.connect(_finish_song)
 	_prepare_game()
+	CoreScreens.gameplay(self)
 
 func _process(delta: float) -> void:
 	if is_preparing:
@@ -259,7 +260,7 @@ func _load_test_song_if_available() -> void:
 	if has_audio:
 		audio_player.stream = selected_audio
 	if not has_audio:
-		push_warning("No existeix res://assets/audio/test_song.ogg. S'usarà un rellotge silenciós de 46 segons.")
+		push_warning("No existeix res://assets/audio/songs/test_song.ogg. S'usarà un rellotge silenciós de 46 segons.")
 
 func _detect_song_length() -> void:
 	song_length = 45.0
@@ -471,9 +472,9 @@ func _get_multiplier() -> int:
 	return 1
 
 func _update_ui() -> void:
-	score_label.text = "Score: " + str(score)
-	combo_label.text = "Combo: x" + str(combo) + " · Mult: x" + str(_get_multiplier())
-	lives_label.text = "Vides: " + str(lives)
+	score_label.text = "PUNTS\n" + str(score)
+	combo_label.text = "COMBO\n" + str(combo) + "  ·  ×" + str(_get_multiplier())
+	lives_label.text = "● ".repeat(lives) + "○ ".repeat(maxi(3 - lives, 0))
 
 func _show_feedback(text: String) -> void:
 	if feedback_tween != null and feedback_tween.is_valid():
@@ -486,13 +487,13 @@ func _show_feedback(text: String) -> void:
 	var feedback_color: Color = GOOD_COLOR
 	match text:
 		"Perfect":
-			start_scale = 1.4
+			start_scale = 1.12
 			feedback_color = PERFECT_COLOR
 		"Good":
-			start_scale = 1.22
+			start_scale = 1.08
 			feedback_color = GOOD_COLOR
 		"Miss":
-			start_scale = 1.16
+			start_scale = 1.06
 			feedback_color = MISS_COLOR
 		_:
 			feedback_color = GOOD_COLOR

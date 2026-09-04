@@ -40,6 +40,7 @@ func _ready() -> void:
 	_refresh_profile_summary()
 	_refresh_current_song()
 	_refresh_chest_panel()
+	CoreScreens.home(self)
 
 func _refresh_profile_summary() -> void:
 	if SaveManager.profile == null:
@@ -104,14 +105,14 @@ func _open_chest() -> void:
 
 func _on_play_pressed() -> void:
 	if GameState.selected_song_path.is_empty():
-		GameState.selected_song_path = "res://assets/audio/test_song.ogg"
+		GameState.selected_song_path = "res://assets/audio/songs/test_song.ogg"
 		GameState.song_title = "Test Song"
 	start_game_requested.emit()
 
 func _on_practice_pressed() -> void:
 	GameState.difficulty = "Practice"
 	if GameState.selected_song_path.is_empty():
-		GameState.selected_song_path = "res://assets/audio/test_song.ogg"
+		GameState.selected_song_path = "res://assets/audio/songs/test_song.ogg"
 		GameState.song_title = "Test Song"
 	practice_requested.emit()
 

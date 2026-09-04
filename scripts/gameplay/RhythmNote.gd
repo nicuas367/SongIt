@@ -54,7 +54,7 @@ var drag_accuracy_total: float = 0.0
 var drag_accuracy_samples: int = 0
 var drag_last_pointer_position: Vector2 = Vector2.ZERO
 
-const WHITE: Color = Color("#FFFFFF")
+const WHITE: Color = SongItTheme.WHITE
 const CIRCLE_POINTS: int = 96
 const HOLD_TAIL_START: float = 100.0
 const HOLD_TAIL_LENGTH: float = 110.0
@@ -298,9 +298,9 @@ func _auto_miss() -> void:
 
 func _draw_all_note_lines() -> void:
 	_draw_circle_line(target_circle, target_radius, WHITE, 5.0)
-	_draw_circle_line(hold_progress_circle, target_radius + 18.0, Color("#FFD447"), 9.0)
+	_draw_circle_line(hold_progress_circle, target_radius + 18.0, SongItTheme.PURPLE_LIGHT, 9.0)
 	_draw_circle_line(double_outer_ring, target_radius + 18.0, WHITE, 5.0)
-	_draw_circle_line(double_inner_ring, target_radius - 22.0, Color("#A855FF"), 4.0)
+	_draw_circle_line(double_inner_ring, target_radius - 22.0, SongItTheme.PURPLE_LIGHT, 4.0)
 	_setup_hold_tail()
 	_setup_double_dots()
 	_setup_drag_visuals()
@@ -346,7 +346,7 @@ func _draw_small_filled_circle(poly: Polygon2D, radius: float, color: Color) -> 
 func _setup_hold_tail() -> void:
 	hold_tail.clear_points()
 	hold_tail.width = 12.0
-	hold_tail.default_color = Color(1, 1, 1, 0.45)
+	hold_tail.default_color = Color(1, 1, 1, 0.6)
 	hold_tail.add_point(Vector2(0.0, HOLD_TAIL_START))
 	hold_tail.add_point(Vector2(0.0, HOLD_TAIL_START + HOLD_TAIL_LENGTH))
 	_update_hold_tail_progress(0.0)
@@ -355,7 +355,7 @@ func _update_hold_tail_progress(progress: float) -> void:
 	var clamped_progress: float = clampf(progress, 0.0, 1.0)
 	hold_tail_progress.clear_points()
 	hold_tail_progress.width = 12.0
-	hold_tail_progress.default_color = Color("#FFD447")
+	hold_tail_progress.default_color = SongItTheme.PURPLE_LIGHT
 	hold_tail_progress.add_point(Vector2(0.0, HOLD_TAIL_START))
 	hold_tail_progress.add_point(Vector2(0.0, HOLD_TAIL_START + HOLD_TAIL_LENGTH * maxf(clamped_progress, 0.04)))
 	hold_tail_progress.modulate = Color(1, 1, 1, 0.35 if clamped_progress <= 0.0 else 1.0)
@@ -374,12 +374,12 @@ func _setup_drag_visuals() -> void:
 	var local_end: Vector2 = drag_end_position - position
 	drag_path.clear_points()
 	drag_path.width = 14.0
-	drag_path.default_color = Color(1, 1, 1, 0.40)
+	drag_path.default_color = Color(1, 1, 1, 0.55)
 	drag_path.add_point(Vector2.ZERO)
 	drag_path.add_point(local_end)
 	drag_progress_path.clear_points()
 	drag_progress_path.width = 14.0
-	drag_progress_path.default_color = Color("#FFD447")
+	drag_progress_path.default_color = SongItTheme.PURPLE_LIGHT
 	drag_progress_path.add_point(Vector2.ZERO)
 	drag_progress_path.add_point(Vector2.ZERO)
 	drag_end_circle.position = local_end
@@ -431,7 +431,7 @@ func _apply_note_type_visuals() -> void:
 		"double":
 			_draw_circle_line(target_circle, target_radius, WHITE, 4.0)
 			_draw_circle_line(double_outer_ring, target_radius + 12.0, WHITE, 3.0)
-			_draw_circle_line(double_inner_ring, target_radius - 32.0, Color("#A855FF"), 3.0)
+			_draw_circle_line(double_inner_ring, target_radius - 32.0, SongItTheme.PURPLE_LIGHT, 3.0)
 			fill_circle.color = note_color
 			double_outer_ring.modulate = Color(1, 1, 1, 0.55)
 			double_inner_ring.modulate = Color(1, 1, 1, 0.75)
@@ -446,14 +446,14 @@ func _apply_note_type_visuals() -> void:
 func _update_hold_progress(progress: float) -> void:
 	var clamped_progress: float = clampf(progress, 0.0, 1.0)
 	fill_circle.scale = Vector2.ONE * lerpf(1.0, 1.12, clamped_progress)
-	_draw_arc_line(hold_progress_circle, target_radius + 18.0, Color("#FFD447"), 9.0, clamped_progress)
+	_draw_arc_line(hold_progress_circle, target_radius + 18.0, SongItTheme.PURPLE_LIGHT, 9.0, clamped_progress)
 	_update_hold_tail_progress(clamped_progress)
 
 func _show_double_first_tap_feedback() -> void:
-	double_inner_ring.default_color = Color("#FFD447")
-	double_dot_a.color = Color("#FFD447")
+	double_inner_ring.default_color = WHITE
+	double_dot_a.color = WHITE
 	double_dot_a.modulate = Color(1, 1, 1, 0.45)
-	double_dot_b.color = Color("#FFD447")
+	double_dot_b.color = WHITE
 	double_dot_b.modulate = Color(1, 1, 1, 1)
 	if double_pulse_tween != null and double_pulse_tween.is_valid():
 		double_pulse_tween.kill()

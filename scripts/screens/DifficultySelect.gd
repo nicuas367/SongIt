@@ -11,6 +11,8 @@ signal main_menu_requested
 @onready var expert_button: Button = $CenterContainer/VBoxContainer/ExpertButton
 @onready var back_button: Button = $CenterContainer/VBoxContainer/BackButton
 
+var selected_difficulty: String = "Normal"
+
 func _ready() -> void:
 	song_label.text = GameState.song_title
 	practice_button.pressed.connect(_on_practice_pressed)
@@ -19,9 +21,16 @@ func _ready() -> void:
 	hard_button.pressed.connect(_on_hard_pressed)
 	expert_button.pressed.connect(_on_expert_pressed)
 	back_button.pressed.connect(_on_back_pressed)
+	if GameState.difficulty in ["Practice", "Fàcil", "Normal", "Difícil", "Expert"]:
+		selected_difficulty = GameState.difficulty
+	CoreScreens.difficulty(self)
 
 func _select_difficulty(value: String) -> void:
-	GameState.difficulty = value
+	selected_difficulty = value
+	CoreScreens.update_difficulty(self)
+
+func _on_play_pressed() -> void:
+	GameState.difficulty = selected_difficulty
 	print("Dificultat seleccionada: ", GameState.difficulty)
 	print("Cançó actual: ", GameState.song_title)
 	difficulty_selected.emit()

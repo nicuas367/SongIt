@@ -33,6 +33,7 @@ func _ready() -> void:
 	GameState.calculate_rewards()
 	_apply_results_once()
 	_fill_results()
+	CoreScreens.results(self)
 
 func _apply_results_once() -> void:
 	if rewards_applied:

@@ -1,4 +1,7 @@
-param([Parameter(Mandatory = $true)][string]$GodotPath)
+param(
+    [Parameter(Mandatory = $true)][string]$GodotPath,
+    [switch]$Visual
+)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $override = Join-Path $root "override.cfg"
@@ -11,8 +14,13 @@ if (-not (Test-Path -LiteralPath $GodotPath -PathType Leaf)) {
 try {
     # Keep destructive reset tests separate from the player's real user directory.
     [System.IO.File]::WriteAllText($override, "[application]`nconfig/use_custom_user_dir=true`nconfig/custom_user_dir_name=`"SongItAnalysisTests`"`n")
-    & $GodotPath --headless --path $root --scene res://tools/tests/MusicAnalysisTests.tscn
-    if ($LASTEXITCODE -ne 0) { throw "Music regression tests failed (exit $LASTEXITCODE)." }
+    if ($Visual) {
+        $process = Start-Process -FilePath $GodotPath -ArgumentList '--path', $root, '--scene', 'res://tools/tests/UIVisualTests.tscn', '--log-file', "$root/builds/ui-tests.log" -WindowStyle Hidden -Wait -PassThru
+        if ($process.ExitCode -ne 0) { throw "Visual tests failed (exit $($process.ExitCode))." }
+    } else {
+        & $GodotPath --headless --path $root --scene res://tools/tests/MusicAnalysisTests.tscn
+        if ($LASTEXITCODE -ne 0) { throw "Music regression tests failed (exit $LASTEXITCODE)." }
+    }
 } finally {
     Remove-Item -LiteralPath $override -ErrorAction SilentlyContinue
 }

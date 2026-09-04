@@ -14,9 +14,8 @@ static func extract_cover_to_cache(audio_path: String) -> String:
 	if image_bytes.is_empty():
 		return ""
 	var image: Image = Image.new()
-	var load_error: Error = image.load_png_from_buffer(image_bytes)
-	if load_error != OK:
-		load_error = image.load_jpg_from_buffer(image_bytes)
+	# APIC extraction already identifies PNG/JPEG signatures; avoid probing JPEG as PNG.
+	var load_error: Error = image.load_png_from_buffer(image_bytes) if image_bytes[0] == 0x89 else image.load_jpg_from_buffer(image_bytes)
 	if load_error != OK:
 		return ""
 	var user_dir: DirAccess = DirAccess.open("user://")
