@@ -53,6 +53,9 @@ var feedback_tween: Tween = null
 var feedback_shake_tween: Tween = null
 var lives_tween: Tween = null
 var is_paused: bool = false
+var analysis_job: MusicAnalysisJob = null
+var is_preparing: bool = false
+var preparation_frame_shown: bool = false
 
 func _ready() -> void:
 	set_process_input(true)
@@ -62,9 +65,23 @@ func _ready() -> void:
 	exit_to_menu_button.pressed.connect(_on_exit_to_menu_pressed)
 	audio_player.finished.connect(_finish_song)
 	_prepare_game()
-	_start_game()
 
 func _process(delta: float) -> void:
+	if is_preparing:
+		if not preparation_frame_shown:
+			preparation_frame_shown = true
+			return
+		if analysis_job == null:
+			analysis_job = MusicAnalysisJob.new()
+			analysis_job.begin(audio_player.stream, song_length, GameState.selected_song_path)
+		if analysis_job.step():
+			_generate_song_map(analysis_job.result)
+			analysis_job = null
+			is_preparing = false
+			pause_button.disabled = false
+			_show_feedback("Ready")
+			_start_game()
+		return
 	if is_paused or not is_playing or is_game_over:
 		return
 	if has_audio and audio_player.playing:
@@ -87,7 +104,7 @@ func _process(delta: float) -> void:
 		_finish_song()
 
 func _input(event: InputEvent) -> void:
-	if is_game_over:
+	if is_game_over or is_preparing:
 		return
 	if event is InputEventKey:
 		if event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
@@ -218,10 +235,13 @@ func _prepare_game() -> void:
 	song_info_label.text = GameState.song_title + " · " + GameState.difficulty
 	_load_test_song_if_available()
 	_detect_song_length()
-	_generate_song_map()
 	_apply_difficulty_settings()
 	_update_ui()
-	_show_feedback("Ready")
+	is_preparing = true
+	preparation_frame_shown = false
+	pause_button.disabled = true
+	feedback_label.text = "Analitzant cançó…"
+	feedback_label.modulate = Color.WHITE
 
 func _load_equipped_note_color() -> void:
 	equipped_note_color = Color("#7A35FF")
@@ -249,28 +269,14 @@ func _detect_song_length() -> void:
 			song_length = detected_length
 	print("Durada cançó: ", song_length)
 
-func _generate_song_map() -> void:
-	var timestamps: Array[float] = AudioEnergyAnalyzer.analyze_stream(
-		audio_player.stream,
-		song_length,
-		GameState.difficulty,
-		GameState.selected_song_path
-	)
-	song_map = SongMap.create_energy_map(
-		timestamps,
-		GameState.difficulty,
-		GameState.selected_song_path,
-		song_length
-	)
-	if timestamps.is_empty() or song_map.is_empty():
-		song_map = SongMap.create_generated_map(
-			song_length,
-			GameState.difficulty,
-			GameState.selected_song_path
-		)
-	if song_map.is_empty():
-		song_map = SongMap.create_test_map()
+func _generate_song_map(analysis: AudioAnalysisResult = null) -> void:
+	song_map = SongMap.create_musical_map(analysis, song_length, GameState.difficulty,
+		GameState.selected_song_path, GameState.song_title)
 	print("Notes generades: ", song_map.size())
+
+func _exit_tree() -> void:
+	if analysis_job != null:
+		analysis_job.cancel()
 
 func _load_selected_audio() -> AudioStream:
 	var selected_path: String = GameState.selected_song_path.strip_edges()

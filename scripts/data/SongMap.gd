@@ -1,6 +1,123 @@
 extends Node
 class_name SongMap
 
+const GENERATOR_VERSION: int = 2
+
+static func create_musical_map(analysis: AudioAnalysisResult, song_length: float, difficulty: String, path: String, title: String = "") -> Array[NoteData]:
+	var seed_text: String = "%s|%s|%s|%.6f|%s" % [path, title, difficulty, song_length, GENERATOR_VERSION]
+	if analysis == null:
+		print("Audio analysis unavailable, using fallback generator")
+		print("Generator mode: fallback")
+		var timestamps: Array[float] = AudioEnergyAnalyzer.generate_pseudo_energy_timestamps(song_length, difficulty, seed_text)
+		return create_energy_map(timestamps, difficulty, seed_text, song_length)
+	print("=== Song Analysis ===")
+	print("Estimated BPM: ", analysis.estimated_bpm)
+	print("BPM confidence: ", analysis.bpm_confidence)
+	print("Accents: ", analysis.accents.size())
+	print("Sections: ", analysis.sections.size())
+	print("Silences: ", analysis.silence_ranges.size())
+	var fallback: bool = analysis.accents.is_empty() or analysis.bpm_confidence < 0.35
+	print("Generator mode: ", "fallback" if fallback else "analysis_v2")
+	if fallback:
+		print("Audio analysis unavailable, using fallback generator")
+	var bpm: float = 120.0 if fallback else analysis.estimated_bpm
+	var beat: float = 60.0 / bpm
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = hash(seed_text)
+	var subdivision: int = 2
+	var key: String = _get_difficulty_key(difficulty)
+	if key in ["practice", "easy"]:
+		subdivision = 1
+	elif key in ["hard", "expert"]:
+		subdivision = 4
+	var phase: float = float(analysis.accents[0].time) if not analysis.accents.is_empty() and not fallback else 0.0
+	var candidates: Array[Dictionary] = []
+	var source_times: Array[float] = []
+	if fallback:
+		source_times = AudioEnergyAnalyzer.generate_pseudo_energy_timestamps(song_length, difficulty, seed_text)
+	else:
+		var time: float = phase
+		while time < song_length - 1.0:
+			source_times.append(time)
+			time += beat / subdivision
+	for time: float in source_times:
+		if time < 1.0 or analysis.is_silent(time):
+			continue
+		var section: String = analysis.section_at(time)
+		var probability: float = 0.68
+		if section == "calm": probability *= 0.55
+		if section == "intense": probability *= 1.45
+		if key == "practice": probability *= 0.45
+		if key == "easy": probability *= 0.8
+		if key == "expert": probability *= 1.25
+		# Quarter beats primarily belong to energetic phrases, not every section.
+		var slot: int = int(round((time - phase) / (beat / subdivision)))
+		if subdivision == 4 and slot % 2 != 0:
+			probability *= (0.75 if key == "expert" else 0.4) if section == "intense" else 0.18
+		probability *= lerpf(0.55, 1.1, analysis.energy_at(time))
+		if rng.randf() <= probability:
+			candidates.append({"time": time, "score": _get_musical_candidate_score(time, analysis, "tap")})
+	for accent: Dictionary in analysis.accents:
+		var time: float = float(accent.time)
+		if not fallback:
+			time = phase + _snap_to_nearest_grid(time - phase, beat, subdivision, 0.08)
+		if time >= 1.0 and time < song_length - 1.0 and not analysis.is_silent(time):
+			candidates.append({"time": time, "score": 1.0 + float(accent.strength)})
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a.score) > float(b.score) if a.score != b.score else float(a.time) < float(b.time))
+	var notes: Array[NoteData] = []
+	var position_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	position_rng.seed = hash(seed_text + "positions")
+	for candidate: Dictionary in candidates:
+		var time: float = candidate.time
+		var gap: float = _get_tap_gap_for_difficulty(difficulty)
+		if key == "practice": gap = 1.0
+		elif key == "easy": gap = 0.85
+		elif key == "normal": gap = 0.65
+		elif key == "hard": gap = 0.40
+		if analysis.section_at(time) == "calm": gap *= 1.5
+		var valid: bool = true
+		for other: NoteData in notes:
+			if absf(other.time - time) < gap:
+				valid = false
+				break
+		if not valid:
+			continue
+		var location: Dictionary = _pick_random_valid_position(position_rng, time, "tap", 0.0, notes, _get_approach_time_for_difficulty(difficulty))
+		if location.valid:
+			notes.append(NoteData.new().setup(time, location.position))
+	notes.sort_custom(func(a: NoteData, b: NoteData) -> bool: return a.time < b.time)
+	_upgrade_notes_to_special_types(notes, difficulty, seed_text, song_length, analysis)
+	_debug_validate_no_impossible_inputs(notes, difficulty)
+	print("=== Generated Map ===")
+	print(_count_note_types(notes))
+	return notes
+
+static func _snap_to_nearest_grid(time: float, beat_duration: float, subdivision: int, max_snap_distance: float) -> float:
+	if beat_duration <= 0.0 or subdivision <= 0:
+		return time
+	var nearest: float = snappedf(time, beat_duration / subdivision)
+	return nearest if absf(nearest - time) <= max_snap_distance else time
+
+static func _get_musical_candidate_score(time: float, analysis: AudioAnalysisResult, note_type: String) -> float:
+	if analysis == null:
+		return 0.5
+	if analysis.is_silent(time):
+		return 0.0
+	var energy: float = analysis.energy_at(time)
+	var accent: float = analysis.accent_at(time)
+	var sustain: float = analysis.mean_energy(time + 0.15, time + 0.8)
+	var intense: float = 1.0 if analysis.section_at(time) == "intense" else 0.0
+	var score: float = 0.0
+	match note_type:
+		"hold": score = 0.45 * accent + 0.55 * sustain
+		"double": score = 0.60 * accent + 0.25 * maxf(energy - sustain, 0.0) + 0.15 * intense
+		"drag":
+			var transition: float = 1.0 if analysis.section_at(time) != analysis.section_at(maxf(0.0, time - 0.7)) and energy > analysis.energy_at(time - 0.7) else 0.0
+			score = 0.70 * analysis.rise_at(time) + 0.20 * transition + 0.10 * energy
+		_: score = 0.5 * accent + 0.5 * energy
+	return clampf(score, 0.0, 1.0)
+
 const HOLD_PRE_BUFFER: float = 0.15
 const HOLD_POST_BUFFER: float = 0.25
 const DOUBLE_PRE_BUFFER: float = 0.10
@@ -629,8 +746,8 @@ static func _get_prunable_tap_indices(
 			lock_start = candidate_time - _get_before_hold_gap_for_difficulty(difficulty)
 			lock_end = candidate_time + new_duration + _get_after_hold_gap_for_difficulty(difficulty)
 		"double":
-			lock_start = candidate_time - MIN_BEFORE_DOUBLE_GAP
-			lock_end = candidate_time + _get_after_double_gap_for_difficulty(difficulty)
+			lock_start = candidate_time - maxf(MIN_BEFORE_DOUBLE_GAP, _get_double_gap_for_difficulty(difficulty))
+			lock_end = candidate_time + maxf(_get_after_double_gap_for_difficulty(difficulty), _get_double_gap_for_difficulty(difficulty))
 		"drag":
 			lock_start = candidate_time - DRAG_PRE_BUFFER
 			lock_end = candidate_time + new_duration + DRAG_POST_BUFFER
@@ -655,7 +772,8 @@ static func _trim_excess_special_type(
 	notes: Array[NoteData],
 	note_type: String,
 	target_ratio: float,
-	rng: RandomNumberGenerator
+	rng: RandomNumberGenerator,
+	analysis: AudioAnalysisResult = null
 ) -> void:
 	var type_indices: Array[int] = []
 	for index: int in range(notes.size()):
@@ -665,6 +783,11 @@ static func _trim_excess_special_type(
 	if type_indices.size() <= target_count:
 		return
 	_shuffle_int_array(type_indices, rng)
+	if analysis != null:
+		type_indices.sort_custom(func(a: int, b: int) -> bool:
+			var left: float = _get_musical_candidate_score(notes[a].time, analysis, note_type)
+			var right: float = _get_musical_candidate_score(notes[b].time, analysis, note_type)
+			return left < right if left != right else a < b)
 	var demote_count: int = type_indices.size() - target_count
 	for offset: int in range(demote_count):
 		var note: NoteData = notes[type_indices[offset]]
@@ -724,10 +847,17 @@ static func _try_upgrade_notes_to_type(
 	song_length: float,
 	rng: RandomNumberGenerator,
 	target_type: String,
-	target_count: int
+	target_count: int,
+	analysis: AudioAnalysisResult = null,
+	max_additions: int = 0
 ) -> void:
 	var counts: Dictionary = _count_note_types(notes)
 	var current_count: int = int(counts.get(target_type, 0))
+	var added: int = 0
+	var musical_scores: Dictionary = {}
+	if analysis != null:
+		for note: NoteData in notes:
+			musical_scores[note.time] = _get_musical_candidate_score(note.time, analysis, target_type)
 	var initial_size: int = notes.size()
 	var target_ratio: float = float(target_count) / maxf(float(initial_size), 1.0)
 	if target_ratio <= 0.0:
@@ -742,12 +872,19 @@ static func _try_upgrade_notes_to_type(
 		if candidates.is_empty():
 			return
 		_shuffle_int_array(candidates, rng)
+		if analysis != null:
+			candidates.sort_custom(func(a: int, b: int) -> bool:
+				var left: float = musical_scores[notes[a].time]
+				var right: float = musical_scores[notes[b].time]
+				return left > right if left != right else a < b)
 		var upgraded_this_pass: bool = false
 		for candidate_index: int in candidates:
 			if attempts >= max_upgrade_attempts:
 				break
 			attempts += 1
 			var note: NoteData = notes[candidate_index]
+			if analysis != null and (analysis.is_silent(note.time) or analysis.section_at(note.time) == "calm"):
+				continue
 			var duration_attempts: int = 12 if target_type == "drag" else (4 if target_type == "hold" else 1)
 			for _duration_attempt: int in range(duration_attempts):
 				var new_duration: float = 0.0
@@ -757,6 +894,12 @@ static func _try_upgrade_notes_to_type(
 				elif target_type == "drag":
 					new_duration = _get_drag_duration(rng, difficulty)
 					new_drag_end_position = _generate_drag_end_position(rng, note.normalized_position)
+				if analysis != null:
+					var action_duration: float = 0.5 if target_type == "double" else new_duration
+					if analysis.is_silent(note.time, note.time + action_duration):
+						continue
+					if target_type == "hold" and analysis.mean_energy(note.time + 0.15, note.time + new_duration) < 0.12:
+						continue
 				if target_type == "hold" and song_length > 0.0 and note.time + new_duration + _get_after_hold_gap_for_difficulty(difficulty) > song_length - 0.5:
 					continue
 				if target_type == "drag" and song_length > 0.0 and note.time + new_duration + DRAG_POST_BUFFER > song_length - 0.5:
@@ -777,6 +920,9 @@ static func _try_upgrade_notes_to_type(
 						note.drag_duration = new_duration
 					_remove_notes_at_indices(notes, prunable_tap_indices)
 					current_count += 1
+					added += 1
+					if max_additions > 0 and added >= max_additions:
+						return
 					upgraded_this_pass = true
 					break
 			if upgraded_this_pass:
@@ -788,9 +934,13 @@ static func _upgrade_notes_to_special_types(
 	notes: Array[NoteData],
 	difficulty: String,
 	seed_text: String,
-	song_length: float = 0.0
+	song_length: float = 0.0,
+	analysis: AudioAnalysisResult = null
 ) -> void:
 	if notes.is_empty():
+		return
+	if analysis != null:
+		_upgrade_contextual_notes(notes, difficulty, seed_text, song_length, analysis)
 		return
 	var targets: Dictionary = _get_special_note_targets(difficulty, notes.size())
 	var min_hold: int = int(targets.get("min_hold", 0))
@@ -798,9 +948,9 @@ static func _upgrade_notes_to_special_types(
 	var min_drag: int = int(targets.get("min_drag", 0))
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash(seed_text + difficulty + "special_upgrades")
-	_try_upgrade_notes_to_type(notes, difficulty, song_length, rng, "drag", min_drag)
-	_try_upgrade_notes_to_type(notes, difficulty, song_length, rng, "double", min_double)
-	_try_upgrade_notes_to_type(notes, difficulty, song_length, rng, "hold", min_hold)
+	_try_upgrade_notes_to_type(notes, difficulty, song_length, rng, "drag", min_drag, analysis)
+	_try_upgrade_notes_to_type(notes, difficulty, song_length, rng, "double", min_double, analysis)
+	_try_upgrade_notes_to_type(notes, difficulty, song_length, rng, "hold", min_hold, analysis)
 	var drag_ratio: float = float(min_drag) / maxf(float(notes.size()), 1.0)
 	match _get_difficulty_key(difficulty):
 		"easy":
@@ -813,7 +963,37 @@ static func _upgrade_notes_to_special_types(
 			drag_ratio = 0.18
 		_:
 			drag_ratio = 0.0
-	_trim_excess_special_type(notes, "drag", drag_ratio, rng)
+	_trim_excess_special_type(notes, "drag", drag_ratio, rng, analysis)
+
+static func _upgrade_contextual_notes(notes: Array[NoteData], difficulty: String, seed_text: String, song_length: float, analysis: AudioAnalysisResult) -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = hash(seed_text + "contextual_upgrades")
+	# Interleave upgrades so an early category cannot consume every useful gap.
+	for _round: int in range(notes.size()):
+		var progress: bool = false
+		var current: Dictionary = _count_note_types(notes)
+		var goals: Dictionary = _get_special_note_targets(difficulty, notes.size())
+		var types: Array[String] = ["hold", "double", "drag"]
+		types.sort_custom(func(a: String, b: String) -> bool:
+			var left: float = float(current[a]) / maxf(float(goals["min_" + a]), 1.0)
+			var right: float = float(current[b]) / maxf(float(goals["min_" + b]), 1.0)
+			return left < right if left != right else a < b)
+		for type: String in types:
+			var targets: Dictionary = _get_special_note_targets(difficulty, notes.size())
+			var before: int = int(_count_note_types(notes)[type])
+			var target: int = int(targets["min_" + type])
+			if before >= target:
+				continue
+			_try_upgrade_notes_to_type(notes, difficulty, song_length, rng, type, target, analysis, 1)
+			progress = int(_count_note_types(notes)[type]) > before or progress
+			if progress:
+				break
+		if not progress:
+			break
+	var targets: Dictionary = _get_special_note_targets(difficulty, notes.size())
+	for type: String in ["hold", "double", "drag"]:
+		var ratio: float = float(targets["min_" + type]) / maxf(notes.size(), 1.0)
+		_trim_excess_special_type(notes, type, ratio, rng, analysis)
 
 static func _get_min_position_distance_for_types(candidate_type: String, existing_type: String) -> float:
 	if candidate_type == "drag" or existing_type == "drag":

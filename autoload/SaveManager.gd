@@ -6,6 +6,7 @@ const AUXILIARY_SAVE_PATHS: PackedStringArray = [
 	"user://player_profile.save.bak"
 ]
 const COVER_CACHE_PATH: String = "user://covers"
+const ANALYSIS_CACHE_PATH: String = "user://analysis_cache"
 
 var profile: PlayerProfile = null
 
@@ -51,6 +52,9 @@ func reset_all_local_data() -> bool:
 	for auxiliary_path: String in AUXILIARY_SAVE_PATHS:
 		reset_succeeded = _delete_file_if_exists(auxiliary_path) and reset_succeeded
 	reset_succeeded = _delete_directory_contents(COVER_CACHE_PATH) and reset_succeeded
+	reset_succeeded = _delete_directory_contents(ANALYSIS_CACHE_PATH) and reset_succeeded
+	if DirAccess.dir_exists_absolute(ANALYSIS_CACHE_PATH):
+		reset_succeeded = (DirAccess.remove_absolute(ANALYSIS_CACHE_PATH) == OK) and reset_succeeded
 	return save_profile() and reset_succeeded
 
 func _delete_file_if_exists(path: String) -> bool:
