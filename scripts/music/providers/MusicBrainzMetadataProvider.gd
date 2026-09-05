@@ -26,6 +26,17 @@ func request_search(query: String, limit: int = 20, request_token: int = 0) -> i
 	_process_queue()
 	return request_token
 
+func cancel_requests_before(request_token: int) -> void:
+	for index: int in range(_request_queue.size() - 1, -1, -1):
+		if int(_request_queue[index].token) < request_token:
+			_request_queue.remove_at(index)
+	var request_ids: Array[int] = []
+	for request_id: Variant in _pending:
+		if int(_pending[request_id].token) < request_token:
+			request_ids.append(int(request_id))
+	for request_id: int in request_ids:
+		_http.cancel(request_id)
+
 func _process_queue() -> void:
 	if _processing_queue:
 		return
@@ -64,6 +75,7 @@ func map_response(data: Dictionary, query: String) -> Array[OnlineTrack]:
 		track.id = str(recording.get("id", ""))
 		track.source_id = track.id
 		track.source = get_provider_id()
+		track.source_ids[get_provider_id()] = track.source_id
 		track.title = str(recording.get("title", "")).strip_edges()
 		for credit_value: Variant in recording.get("artist-credit", []):
 			if credit_value is Dictionary:
@@ -85,18 +97,15 @@ func map_response(data: Dictionary, query: String) -> Array[OnlineTrack]:
 			if not release_id.is_empty():
 				track.cover_url = "https://coverartarchive.org/release/%s/front-250" % release_id
 		track.external_url = "https://musicbrainz.org/recording/" + track.id
+		track.provider_score = clampf(float(recording.get("score", 0.0)) / 10.0, 0.0, 10.0)
 		track.metadata_score = calculate_metadata_match_score(query, track, float(recording.get("score", 0.0)))
 		if track.is_valid():
 			tracks.append(track)
 	return filter_and_sort(tracks)
 
 func calculate_metadata_match_score(query: String, track: OnlineTrack, provider_score: float = 0.0) -> float:
-	var normalized := TrackMatcher.normalize_text(query)
-	var score := clampf(provider_score, 0.0, 100.0)
-	if TrackMatcher.normalize_text(track.title).contains(normalized):
-		score += 45.0
-	if TrackMatcher.normalize_text(track.get_display_artist()).contains(normalized):
-		score += 35.0
+	var _normalized := TrackMatcher.normalize_text(query)
+	var score := clampf(provider_score / 20.0, 0.0, 5.0)
 	if track.duration_seconds > 0.0:
 		score += 5.0
 	if not track.isrc.is_empty():

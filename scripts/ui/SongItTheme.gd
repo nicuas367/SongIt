@@ -106,7 +106,7 @@ static func button(node: Button, primary: bool = false, height: float = 108.0, c
 		node.mouse_exited.connect(_press.bind(node, 1.0))
 
 static func _press(node: Control, amount: float) -> void:
-	var old: Tween = node.get_meta("ui_tween", null)
+	var old: Tween = node.get_meta("ui_tween") as Tween if node.has_meta("ui_tween") else null
 	if old != null and old.is_valid():
 		old.kill()
 	node.pivot_offset = node.size * 0.5

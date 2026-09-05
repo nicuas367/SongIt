@@ -32,7 +32,7 @@ func setup(value: OnlineTrack) -> void:
 	var details := track.album
 	if track.duration_seconds > 0.0:
 		details += (" · " if not details.is_empty() else "") + _duration(track.duration_seconds)
-	words.add_child(SongItTheme.text(details if not details.is_empty() else "MusicBrainz", 21, SongItTheme.MUTED))
+	words.add_child(SongItTheme.text(details if not details.is_empty() else "Cançó online", 21, SongItTheme.MUTED))
 	var badge := SongItTheme.text("Online", 22, SongItTheme.PURPLE_LIGHT)
 	badge.size_flags_horizontal = Control.SIZE_SHRINK_END
 	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

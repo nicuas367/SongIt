@@ -16,3 +16,6 @@ func get_track(_track_id: String) -> OnlineTrack:
 
 func is_available() -> bool:
 	return false
+
+func cancel_requests_before(_request_token: int) -> void:
+	pass

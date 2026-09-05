@@ -15,6 +15,13 @@ var source_id: String = ""
 var release_date: String = ""
 var explicit: bool = false
 var metadata_score: float = 0.0
+var provider_score: float = 0.0
+var local_relevance_score: float = 0.0
+var popularity_hint: float = 0.0
+var source_ids: Dictionary = {}
+var country: String = ""
+var genre: String = ""
+var collection_external_url: String = ""
 
 func to_dictionary() -> Dictionary:
 	return {
@@ -22,7 +29,10 @@ func to_dictionary() -> Dictionary:
 		"album": album, "duration_seconds": duration_seconds, "cover_url": cover_url,
 		"external_url": external_url, "isrc": isrc, "source": source,
 		"source_id": source_id, "release_date": release_date, "explicit": explicit,
-		"metadata_score": metadata_score
+		"metadata_score": metadata_score, "provider_score": provider_score,
+		"local_relevance_score": local_relevance_score, "popularity_hint": popularity_hint,
+		"source_ids": source_ids.duplicate(true), "country": country, "genre": genre,
+		"collection_external_url": collection_external_url
 	}
 
 static func from_dictionary(data: Dictionary) -> OnlineTrack:
@@ -42,6 +52,15 @@ static func from_dictionary(data: Dictionary) -> OnlineTrack:
 	track.release_date = str(data.get("release_date", ""))
 	track.explicit = bool(data.get("explicit", false))
 	track.metadata_score = float(data.get("metadata_score", 0.0))
+	track.provider_score = float(data.get("provider_score", 0.0))
+	track.local_relevance_score = float(data.get("local_relevance_score", 0.0))
+	track.popularity_hint = float(data.get("popularity_hint", 0.0))
+	track.source_ids = (data.get("source_ids", {}) as Dictionary).duplicate(true)
+	track.country = str(data.get("country", ""))
+	track.genre = str(data.get("genre", ""))
+	track.collection_external_url = str(data.get("collection_external_url", ""))
+	if track.source_ids.is_empty() and not track.source.is_empty() and not track.source_id.is_empty():
+		track.source_ids[track.source] = track.source_id
 	return track
 
 func get_display_artist() -> String:

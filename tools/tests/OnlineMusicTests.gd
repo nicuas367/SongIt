@@ -2,6 +2,7 @@ extends Node
 
 class FakeProvider extends MetadataProvider:
 	var responses: Dictionary = {}
+	var error_code: String = ""
 	func get_provider_id() -> String: return "fake"
 	func is_available() -> bool: return true
 	func request_search(query: String, _limit: int = 20, token: int = 0) -> int:
@@ -11,7 +12,20 @@ class FakeProvider extends MetadataProvider:
 		var tracks: Array[OnlineTrack] = []
 		for track: OnlineTrack in responses.get(query, []):
 			tracks.append(track)
-		search_completed.emit(token, tracks, "")
+		search_completed.emit(token, tracks, error_code)
+
+class FakeCatalogProvider extends CatalogSearchProvider:
+	var responses: Dictionary = {}
+	var error_code: String = ""
+	func get_provider_id() -> String: return "fake_catalog"
+	func is_available() -> bool: return true
+	func request_search(query: String, _limit: int = 20, token: int = 0) -> int:
+		_emit.call_deferred(query, token)
+		return token
+	func _emit(query: String, token: int) -> void:
+		var tracks: Array[OnlineTrack] = []
+		for track: OnlineTrack in responses.get(query, []): tracks.append(track)
+		search_completed.emit(token, tracks, error_code)
 
 var failures: int = 0
 var completed_queries: Array[String] = []
@@ -26,6 +40,8 @@ func _ready() -> void:
 
 func run() -> void:
 	check(OnlineMusicService.normalize_query("  The   WEEKND ") == "the weeknd", "Query normalization")
+	check(TrackMatcher.normalize_text("¡Hola Sóy Pro! (Remastered)") == "hola soy pro remastered", "Accent and punctuation normalization")
+	check(TrackMatcher.tokenize_query("Hola Soy Pro") == ["hola", "soy", "pro"], "Query tokenization")
 	var track := OnlineTrack.new()
 	track.id = "recording-id"
 	track.source_id = track.id
@@ -42,6 +58,28 @@ func run() -> void:
 	check(mapped[0].album == "After Hours" and mapped[0].duration_seconds > 199.0, "Album and duration mapping")
 	check(mapped[0].cover_url.begins_with("https://coverartarchive.org/"), "HTTPS cover mapping")
 	check(mapped[0].source == "musicbrainz" and not mapped[0].source_id.is_empty(), "Source IDs")
+	var itunes := ITunesSearchProvider.new()
+	var itunes_tracks := itunes.map_response({"results": [_itunes_fixture()]}, "Hola Soy Pro", 20)
+	check(itunes_tracks.size() == 1 and itunes_tracks[0].title == "Hola Soy Pro", "iTunes mapping")
+	check(itunes_tracks[0].source_ids.has("itunes") and itunes_tracks[0].cover_url.begins_with("https://"), "iTunes IDs and HTTPS cover")
+	var merger := TrackMerger.new()
+	var mb_expected := _track("Hola Soy Pro", "Pereira7, Agustin51", "musicbrainz", 200.0)
+	mb_expected.isrc = "ES1234567890"
+	var catalog_expected := itunes_tracks[0]
+	catalog_expected.duration_seconds = 202.0
+	catalog_expected.isrc = "ES1234567890"
+	var merged := merger.merge([catalog_expected], [mb_expected])
+	check(merged.size() == 1, "ISRC merger")
+	check(merged[0].source_ids.has("itunes") and merged[0].source_ids.has("musicbrainz"), "Merged source IDs")
+	var ranker := TrackRanker.new()
+	var partial := _track("Hola Soy Yo", "Otro Artista", "itunes", 190.0)
+	var ranked := ranker.rank("Hola Soy Pro", [partial, catalog_expected])
+	check(ranked.size() == 1 and ranked[0].title == "Hola Soy Pro", "Exact title outranks partial title")
+	var studio := _track("Blinding Lights", "The Weeknd", "itunes", 200.0)
+	var live := _track("Blinding Lights (Live)", "The Weeknd", "itunes", 200.0)
+	check(ranker.score_track("Blinding Lights", studio) > ranker.score_track("Blinding Lights", live), "Unrequested live penalty")
+	check(ranker.score_track("Blinding Lights live", live) > ranker.score_track("Blinding Lights live", studio), "Requested live version allowed")
+	check(OnlineMusicService.SEARCH_ALGORITHM_VERSION == 2 and OnlineMusicService._cache_key("hola") == "2|hola", "Versioned search cache")
 	var cover_bytes := FileAccess.get_file_as_bytes("res://assets/images/logo_song_it.png")
 	var cached_cover := OnlineMusicService.cover_cache._save_image("https://example.invalid/song-it-cover.png", cover_bytes)
 	check(not cached_cover.is_empty() and FileAccess.file_exists(cached_cover), "Cover cache write")
@@ -50,9 +88,9 @@ func run() -> void:
 	check(OnlineMusicService.cover_cache.get_cached_path("https://example.invalid/song-it-cover.png") == cached_cover, "Cover cache reuse")
 	var fake := FakeProvider.new()
 	var old_track := OnlineTrack.from_dictionary(track.to_dictionary())
-	old_track.title = "Old result"
+	old_track.title = "Old Query"
 	var new_track := OnlineTrack.from_dictionary(track.to_dictionary())
-	new_track.title = "New result"
+	new_track.title = "New Query"
 	fake.responses = {"old query": [old_track], "new query": [new_track]}
 	OnlineMusicService.set_provider(fake)
 	OnlineMusicService.search_completed.connect(func(query: String, _results: Array[OnlineTrack]): completed_queries.append(query))
@@ -60,7 +98,31 @@ func run() -> void:
 	OnlineMusicService.search("new query")
 	for frame: int in range(4): await get_tree().process_frame
 	check(not completed_queries.has("old query") and completed_queries.has("new query"), "Stale results ignored")
-	check(OnlineMusicService.get_last_results()[0].title == "New result", "Latest results retained")
+	check(OnlineMusicService.get_last_results()[0].title == "New Query", "Latest results retained")
+	var fallback_catalog := FakeCatalogProvider.new()
+	var fallback_metadata := FakeProvider.new()
+	var fallback_track := _track("iTunes Fallback", "Fallback Artist", "itunes", 180.0)
+	fallback_catalog.responses = {"itunes fallback": [fallback_track]}
+	fallback_metadata.error_code = "timeout"
+	OnlineMusicService.set_catalog_provider(fallback_catalog)
+	OnlineMusicService.set_metadata_provider(fallback_metadata)
+	OnlineMusicService.search("itunes fallback")
+	for frame: int in range(5): await get_tree().process_frame
+	check(not OnlineMusicService.get_last_results().is_empty() and OnlineMusicService.get_last_results()[0].source == "itunes", "iTunes-only fallback")
+	fallback_catalog.error_code = "offline"
+	fallback_metadata.error_code = ""
+	var mb_fallback := _track("Metadata Fallback", "Fallback Artist", "musicbrainz", 180.0)
+	fallback_metadata.responses = {"metadata fallback": [mb_fallback]}
+	OnlineMusicService.search("metadata fallback")
+	for frame: int in range(5): await get_tree().process_frame
+	check(not OnlineMusicService.get_last_results().is_empty() and OnlineMusicService.get_last_results()[0].source == "musicbrainz", "MusicBrainz-only fallback")
+	var failure_codes: Array[String] = []
+	OnlineMusicService.search_failed.connect(func(_query: String, code: String): failure_codes.append(code))
+	fallback_catalog.error_code = "offline"
+	fallback_metadata.error_code = "timeout"
+	OnlineMusicService.search("both providers fail")
+	for frame: int in range(5): await get_tree().process_frame
+	check(failure_codes.has("offline"), "All-provider failure classification")
 	check(is_equal_approx(screen_search_debounce(), 0.5), "500 ms debounce")
 	OnlineMusicService.set_network_enabled(false)
 	var screen: Control = load("res://scenes/screens/SongLibrary.tscn").instantiate()
@@ -108,3 +170,24 @@ func _fixture(id: String, score: int, with_isrc: bool) -> Dictionary:
 		"isrcs": ["USUG11904206"] if with_isrc else [],
 		"artist-credit": [{"name": "The Weeknd"}],
 		"releases": [{"id": "46f2e6c4-9d04-4bd1-b34c-e7874f451374", "title": "After Hours", "date": "2020-03-20"}]}
+
+func _itunes_fixture() -> Dictionary:
+	return {"wrapperType": "track", "kind": "song", "trackId": 123, "artistId": 456,
+		"collectionId": 789, "trackName": "Hola Soy Pro", "artistName": "Pereira7 & Agustin51",
+		"collectionName": "Hola Soy Pro - Single", "trackTimeMillis": 201000,
+		"artworkUrl100": "http://example.com/100x100bb.jpg", "trackViewUrl": "https://music.apple.com/track/123",
+		"collectionViewUrl": "https://music.apple.com/album/789", "country": "ESP",
+		"primaryGenreName": "Pop", "releaseDate": "2024-01-01T00:00:00Z", "trackExplicitness": "notExplicit"}
+
+func _track(title: String, artist: String, source: String, duration: float) -> OnlineTrack:
+	var value := OnlineTrack.new()
+	value.id = source + title.sha256_text().left(8)
+	value.source_id = value.id
+	value.source = source
+	value.source_ids[source] = value.source_id
+	value.title = title
+	value.artist = artist
+	value.artists = [artist]
+	value.duration_seconds = duration
+	value.provider_score = 20.0 if source == "itunes" else 8.0
+	return value

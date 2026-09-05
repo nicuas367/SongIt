@@ -53,6 +53,26 @@ func run() -> void:
 	await settle()
 	capture("Music-Results.png")
 	check(screen.online_results_container.get_child_count() == 5, "Result cards")
+	var hola_exact := _track("Hola Soy Pro", "Peereira7, Agustin51", 232.0)
+	var hola_partial := _track("Hola Soy Yo", "Jose Pasco", 190.0)
+	var hola_ranked := TrackRanker.new().rank("Hola Soy Pro", [hola_partial, hola_exact])
+	screen.search_bar.text = "Hola Soy Pro"
+	screen._on_online_search_completed("hola soy pro", hola_ranked)
+	await settle()
+	capture("SmartSearch-HolaSoyPro.png")
+	check((screen.online_results_container.get_child(0) as OnlineSongCard).track.title == "Hola Soy Pro", "Exact result first")
+	screen.search_bar.text = "Blinding Lights"
+	screen._on_online_search_completed("blinding lights", results)
+	await settle()
+	capture("SmartSearch-BlindingLights.png")
+	var related := _track("Lights in the Dark", "Related Artist", 188.0)
+	related.local_relevance_score = 40.0
+	track.local_relevance_score = 200.0
+	var grouped: Array[OnlineTrack] = [track, related]
+	screen._on_online_search_completed("blinding lights", grouped)
+	await settle()
+	capture("SmartSearch-Related.png")
+	check(screen.related_results_title_label.visible and screen.related_results_container.get_child_count() == 1, "Related results group")
 	var empty_results: Array[OnlineTrack] = []
 	screen._on_online_search_completed("blinding lights", empty_results)
 	await settle()
@@ -79,3 +99,17 @@ func _validate_labels(node: Node) -> void:
 		check(node.size.y + 1 >= node.get_minimum_size().y, "Clipped label: " + str(node.get_path()))
 	for child: Node in node.get_children():
 		_validate_labels(child)
+
+func _track(title: String, artist: String, duration: float) -> OnlineTrack:
+	var value := OnlineTrack.new()
+	value.id = title.sha256_text().left(12)
+	value.source_id = value.id
+	value.source = "itunes"
+	value.source_ids.itunes = value.source_id
+	value.title = title
+	value.artist = artist
+	value.artists = [artist]
+	value.duration_seconds = duration
+	value.album = title + " - Single"
+	value.provider_score = 18.0
+	return value

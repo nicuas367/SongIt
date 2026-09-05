@@ -70,6 +70,7 @@ if (-not $ResolvedGodot) {
 Write-Host "Godot found: $ResolvedGodot"
 
 $WindowsExe = Join-Path $WindowsBuildDir "SongIt.exe"
+$WindowsPck = Join-Path $WindowsBuildDir "SongIt.pck"
 $AndroidApk = Join-Path $AndroidBuildDir "SongIt.apk"
 $WindowsZip = Join-Path $DistDir "SongIt-windows.zip"
 $DistApk = Join-Path $DistDir "SongIt-android.apk"
@@ -81,7 +82,11 @@ try {
         if (Test-Path $WindowsZip) {
             Remove-Item $WindowsZip -Force
         }
-        Compress-Archive -Path (Join-Path $WindowsBuildDir "*"), $ReadmePlay -DestinationPath $WindowsZip -Force
+        $WindowsPackageFiles = @($WindowsExe, $ReadmePlay)
+        if (Test-Path $WindowsPck) {
+            $WindowsPackageFiles += $WindowsPck
+        }
+        Compress-Archive -LiteralPath $WindowsPackageFiles -DestinationPath $WindowsZip -Force
         Write-Host "Windows zip created"
     }
     else {

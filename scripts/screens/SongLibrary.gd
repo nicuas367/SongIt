@@ -29,8 +29,11 @@ signal settings_requested
 @onready var search_bar: LineEdit = $MainContent/SearchBar
 @onready var search_debounce_timer: Timer = $SearchDebounceTimer
 @onready var online_results: VBoxContainer = $MainContent/OnlineResults
+@onready var online_results_title_label: Label = $MainContent/OnlineResults/OnlineResultsTitleLabel
 @onready var online_status_label: Label = $MainContent/OnlineResults/OnlineStatusLabel
 @onready var online_results_container: VBoxContainer = $MainContent/OnlineResults/OnlineResultsContainer
+@onready var related_results_title_label: Label = $MainContent/OnlineResults/RelatedResultsTitleLabel
+@onready var related_results_container: VBoxContainer = $MainContent/OnlineResults/RelatedResultsContainer
 @onready var online_track_detail: OnlineTrackDetail = $OnlineTrackDetail
 
 const BUILTIN_SONGS_MANIFEST_PATH := "res://assets/audio/songs/songs_manifest.json"
@@ -323,11 +326,21 @@ func _on_online_search_completed(query: String, results: Array[OnlineTrack]) -> 
 		return
 	online_status_label.hide()
 	online_results.show()
+	var main_count := 0
+	var related_count := 0
 	for track: OnlineTrack in results:
+		var is_unscored_fixture := is_zero_approx(track.local_relevance_score)
+		var target: VBoxContainer = online_results_container if OnlineMusicService.ranker.is_main_result(track) or is_unscored_fixture else related_results_container
 		var card: OnlineSongCard = load("res://scenes/components/OnlineSongCard.tscn").instantiate()
-		online_results_container.add_child(card)
+		target.add_child(card)
 		card.setup(track)
 		card.track_pressed.connect(_on_online_track_pressed)
+		if target == online_results_container: main_count += 1
+		else: related_count += 1
+	online_results_title_label.visible = main_count > 0
+	online_results_container.visible = main_count > 0
+	related_results_title_label.visible = related_count > 0
+	related_results_container.visible = related_count > 0
 	await get_tree().process_frame
 	_request_visible_covers()
 
@@ -355,19 +368,25 @@ func _set_library_sections_visible(value: bool) -> void:
 		node.visible = value
 
 func _clear_online_results() -> void:
-	for child: Node in online_results_container.get_children():
-		child.queue_free()
+	for container: VBoxContainer in [online_results_container, related_results_container]:
+		for child: Node in container.get_children():
+			child.queue_free()
+	online_results_title_label.show()
+	online_results_container.show()
+	related_results_title_label.hide()
+	related_results_container.hide()
 
 func _request_visible_covers() -> void:
 	var scroll: ScrollContainer = get_node("ContentScroll")
 	var viewport_rect := scroll.get_global_rect()
 	var requested := 0
-	for child: OnlineSongCard in online_results_container.get_children():
-		if child.get_global_rect().intersects(viewport_rect):
-			child.request_cover_if_needed()
-			requested += 1
-			if requested >= 4:
-				break
+	for container: VBoxContainer in [online_results_container, related_results_container]:
+		for child: OnlineSongCard in container.get_children():
+			if child.get_global_rect().intersects(viewport_rect):
+				child.request_cover_if_needed()
+				requested += 1
+				if requested >= 4:
+					return
 
 func _on_library_scrolled(_value: float) -> void:
 	if online_results.visible:

@@ -193,6 +193,7 @@ static func library(screen: Control) -> void:
 	SongItTheme.button(screen.back_to_home_button)
 	SongItTheme.label(screen.selected_song_info_label, 26, SongItTheme.SECONDARY)
 	SongItTheme.label(screen.online_results.get_node("OnlineResultsTitleLabel"), SongItTheme.H2)
+	SongItTheme.label(screen.online_results.get_node("RelatedResultsTitleLabel"), SongItTheme.H2, SongItTheme.SECONDARY)
 	SongItTheme.label(screen.online_status_label, SongItTheme.BODY, SongItTheme.SECONDARY, true)
 
 static func difficulty(screen: Control) -> void:
