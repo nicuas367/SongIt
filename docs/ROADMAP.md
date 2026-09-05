@@ -8,7 +8,9 @@
 - [x] TrackMatcher, TrackMerger, and provider-neutral ranking
 - [x] `ResolvedAudio` expiry/header model
 - [x] Audio candidate match cache contract
-- [ ] Native YouTube audio source resolution
+- [x] Real YouTube audio resolution using packaged Godot HTTP/TLS on Windows and Android
+- [x] Audio-only selection, quality presets, source-match cache v2, stale recovery
+- [ ] Android physical stream-resolution validation
 - [ ] Validate JioSaavn as an optional fallback
 - [ ] Temporary bounded LRU audio cache
 - [ ] Decode resolved audio into a Music Analysis v2-compatible format

@@ -11,6 +11,7 @@ const PROVIDER_TIMEOUT_SECONDS := 15.0
 var http_service: HttpService
 var cover_cache: CoverCache
 var plugin_manager: SongPluginManager
+var audio_resolution: AudioResolutionService
 var catalog_provider: CatalogSearchProvider
 var metadata_provider: MetadataProvider
 var provider: MetadataProvider
@@ -29,6 +30,12 @@ func _ready() -> void:
 	add_child(cover_cache)
 	cover_cache.initialize(http_service)
 	restore_default_providers()
+	if OS.get_cmdline_user_args().has("--verify-audio-resolution"):
+		_run_audio_diagnostics.call_deferred()
+
+func _run_audio_diagnostics() -> void:
+	var failures := await AudioResolutionDiagnostics.run(self)
+	get_tree().quit(0 if failures == 0 else 1)
 
 func restore_default_providers() -> void:
 	_disconnect_metadata_plugins()
@@ -42,12 +49,14 @@ func restore_default_providers() -> void:
 	_register_metadata_plugin(metadata_provider)
 	plugin_manager.set_default_plugin(SongPluginManager.PluginAbility.METADATA, "youtube")
 	plugin_manager.set_fallback_order(SongPluginManager.PluginAbility.METADATA, ["youtube", "itunes", "musicbrainz"])
-	plugin_manager.register_plugin(YouTubeAudioSourcePlugin.new())
+	plugin_manager.register_plugin(YouTubeAudioSourcePlugin.new(), http_service)
 	plugin_manager.register_plugin(JioSaavnAudioSourcePlugin.new())
 	plugin_manager.set_default_plugin(SongPluginManager.PluginAbility.AUDIO_SOURCE, "youtube_audio")
 	plugin_manager.set_fallback_order(SongPluginManager.PluginAbility.AUDIO_SOURCE, ["youtube_audio", "jiosaavn_audio"])
 	plugin_manager.register_plugin(SpotifyMetadataPlugin.new())
 	plugin_manager.register_plugin(SpotifyAuthenticationPlugin.new())
+	audio_resolution = AudioResolutionService.new()
+	audio_resolution.manager = plugin_manager
 
 func set_catalog_provider(value: CatalogSearchProvider) -> void:
 	catalog_provider = value

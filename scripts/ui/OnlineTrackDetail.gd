@@ -9,6 +9,10 @@ signal closed
 @onready var duration_label: Label = $Backdrop/Center/Panel/Content/DurationLabel
 @onready var close_button: Button = $Backdrop/Center/Panel/Content/CloseButton
 var track: OnlineTrack
+@onready var info_label: Label = $Backdrop/Center/Panel/Content/InfoLabel
+@onready var prepare_button: Button = $Backdrop/Center/Panel/Content/PrepareButton
+var resolved_audio: ResolvedAudio
+var _generation: int = 0
 
 func _ready() -> void:
 	$Backdrop/Center/Panel.theme = SongItTheme.get_theme()
@@ -22,9 +26,16 @@ func _ready() -> void:
 	SongItTheme.button($Backdrop/Center/Panel/Content/PrepareButton, false, 96)
 	SongItTheme.button(close_button, false, 96)
 	close_button.pressed.connect(hide_detail)
+	prepare_button.pressed.connect(_on_prepare_pressed)
+	OnlineMusicService.audio_resolution.progress.connect(_on_resolution_progress)
 	OnlineMusicService.cover_cache.cover_ready.connect(_on_cover_ready)
 
 func show_track(value: OnlineTrack) -> void:
+	_generation += 1
+	resolved_audio = null
+	prepare_button.text = "Preparar cançó"
+	prepare_button.disabled = false
+	info_label.text = ""
 	track = value
 	title_label.text = track.title
 	artist_label.text = track.get_display_artist()
@@ -39,8 +50,35 @@ func show_track(value: OnlineTrack) -> void:
 		_set_cover(path)
 
 func hide_detail() -> void:
+	_generation += 1
+	resolved_audio = null
 	hide()
 	closed.emit()
+
+func _on_prepare_pressed() -> void:
+	if resolved_audio != null and not resolved_audio.is_expired():
+		info_label.text = "Preparada per analitzar"
+		return
+	var token := _generation
+	prepare_button.disabled = true
+	info_label.text = "Buscant font d'àudio…"
+	var audio: ResolvedAudio = await OnlineMusicService.audio_resolution.resolve_audio(track)
+	if token != _generation or not visible: return
+	prepare_button.disabled = false
+	if audio == null:
+		info_label.text = ResolveError.message(OnlineMusicService.audio_resolution.last_error)
+		prepare_button.text = "Tornar-ho a provar"
+		return
+	resolved_audio = audio
+	info_label.text = "✓ Àudio preparat\nFont: YouTube\nQualitat: %s\nDurada: %s" % [audio.quality_preset.capitalize(), _duration(audio.duration_seconds)]
+	prepare_button.text = "Continuar"
+
+func _on_resolution_progress(stage: String) -> void:
+	if not visible or not prepare_button.disabled: return
+	match stage:
+		"searching": info_label.text = "Buscant font d'àudio…"
+		"matching": info_label.text = "Verificant versió…"
+		"resolving": info_label.text = "Obtenint àudio…"
 
 func _on_cover_ready(url: String, path: String) -> void:
 	if track != null and url == track.cover_url and not path.is_empty():

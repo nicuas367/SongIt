@@ -28,6 +28,7 @@ var search_position: int = 0
 var official: bool = false
 var topic: bool = false
 var raw_metadata: Dictionary = {}
+var alternative_matches: Array[Dictionary] = []
 
 func to_dictionary() -> Dictionary:
 	return {

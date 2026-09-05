@@ -53,3 +53,35 @@ static func tokens_in_order(needles: Array[String], haystack: Array[String]) -> 
 
 static func approximate_key(track: OnlineTrack) -> String:
 	return "%s|%s|%d" % [normalize_text(track.title), normalize_text(track.get_display_artist()), int(round(track.duration_seconds / 2.0))]
+
+static func score_audio_match(track: OnlineTrack, candidate: Dictionary) -> float:
+	var title := normalize_text(str(candidate.get("title", "")))
+	var artist := normalize_text(str(candidate.get("artist", "")))
+	var wanted_title := normalize_text(track.title)
+	var wanted_artist := normalize_text(track.get_display_artist())
+	var score := 0.0
+	if title == wanted_title: score += 120.0
+	elif token_similarity(title, wanted_title) >= 0.7: score += 80.0
+	else: score -= 100.0
+	if artist == wanted_artist: score += 80.0
+	elif token_similarity(artist, wanted_artist) >= 0.5: score += 50.0
+	else: score -= 60.0
+	var duration := float(candidate.get("duration_seconds", 0.0))
+	if duration > 0.0 and track.duration_seconds > 0.0:
+		var difference := absf(duration - track.duration_seconds)
+		if difference <= 2.0: score += 35.0
+		elif difference <= 5.0: score += 25.0
+		elif difference <= 10.0: score += 10.0
+		else: score -= minf(80.0, difference)
+	if bool(candidate.get("official", false)): score += 25.0
+	if bool(candidate.get("topic", false)): score += 25.0
+	var raw := " " + normalize_text(str(candidate.get("raw_title", title))) + " "
+	if raw.contains("official audio"): score += 20.0
+	if str(track.source_ids.get("youtube", "")) == str(candidate.get("source_id", "")): score += 35.0
+	if not track.isrc.is_empty() and track.isrc == str(candidate.get("isrc", "")): score += 50.0
+	var penalties := {"live": 40, "karaoke": 60, "cover": 55, "slowed": 45, "sped up": 45, "nightcore": 55,
+		"reaction": 100, "1 hour": 100, "instrumental": 35, "extended": 30, "reverb": 30}
+	for word: String in penalties:
+		if raw.contains(" " + word + " ") and not (" " + wanted_title + " ").contains(" " + word + " "):
+			score -= float(penalties[word])
+	return score

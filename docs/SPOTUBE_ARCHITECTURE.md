@@ -47,7 +47,7 @@ The reviewed YouTube Music community repository advertises InnerTube metadata bu
 - `HEALTHY`, `DEGRADED`, and `UNAVAILABLE` state;
 - last provider error and consecutive failure tracking.
 
-The current metadata order is YouTube, iTunes, MusicBrainz. All enabled metadata providers run independently, so a failed provider does not block successful results from the others. The configured future audio order is YouTube Audio then JioSaavn, but neither is reported as playable until a real resolver passes 18B validation.
+The current metadata order is YouTube, iTunes, MusicBrainz. All enabled metadata providers run independently, so a failed provider does not block successful results from the others. The audio order is YouTube Audio then JioSaavn; YouTube has real resolution in 18B, while JioSaavn remains disabled pending validation.
 
 ## Godot Adaptation
 
@@ -80,3 +80,11 @@ Metadata source IDs and audio candidates are independent. A YouTube-only result 
 - No direct online playback yet; discovery results cannot enter gameplay.
 - No subprocess-based desktop resolver is silently assumed.
 - Music Analysis v2 and rhythm gameplay remain Song it-owned stages after lawful temporary audio acquisition.
+
+## 18B Backend Decision
+
+Spotube's current engine boundary and audio plugin separate matches from fresh stream manifests. Its [changelog](https://github.com/KRTirtho/spotube/blob/master/CHANGELOG.md) documents NewPipe on desktop and mobile, plus fallback changes. The [official audio plugin](https://github.com/KRTirtho/spotube-plugin-youtube-audio) remains the conceptual reference. Song it keeps candidate ranking, quality presets, alternative matches and fresh manifests, while using Godot's packaged asynchronous HTTPS runtime on both platforms.
+
+The 18B implementation was validated against public player manifests and actual partial audio responses. A consistent Android client context/User-Agent is required for these requests. No Flutter, Java, NewPipe, yt-dlp or external process is bundled. This is a deliberately narrower direct-stream backend: cipher-only manifests are unsupported, and endpoint changes require maintenance. Authentication, bot, region and age restrictions become explicit errors and are never worked around. Another candidate or enabled provider may be tried.
+
+Source-match cache version 2 persists only a metadata allowlist. A dead cached ID is invalidated and discovery is repeated. Stream URLs and request headers remain transient. A successful provider resets health; failures degrade it, and repeated failures mark it unavailable while allowing a later explicit retry. AAC/M4A and Opus/WebM streams are selected only from audio-only manifests and verified with a bounded range request before success is shown.
