@@ -1,6 +1,7 @@
 class_name ResolvedAudio
 extends RefCounted
 
+var provider: String = ""
 var source_id: String = ""
 var stream_url: String = ""
 var container: String = ""
@@ -8,3 +9,31 @@ var codec: String = ""
 var bitrate: int = 0
 var duration_seconds: float = 0.0
 var confidence: float = 0.0
+var expires_at: int = 0
+var headers: Dictionary = {}
+
+func is_expired(now_unix: int = 0) -> bool:
+	var now := int(Time.get_unix_time_from_system()) if now_unix <= 0 else now_unix
+	return expires_at > 0 and now >= expires_at
+
+func to_dictionary() -> Dictionary:
+	return {
+		"provider": provider, "source_id": source_id, "stream_url": stream_url,
+		"container": container, "codec": codec, "bitrate": bitrate,
+		"duration_seconds": duration_seconds, "confidence": confidence,
+		"expires_at": expires_at, "headers": headers.duplicate(true)
+	}
+
+static func from_dictionary(data: Dictionary) -> ResolvedAudio:
+	var audio := ResolvedAudio.new()
+	audio.provider = str(data.get("provider", ""))
+	audio.source_id = str(data.get("source_id", ""))
+	audio.stream_url = str(data.get("stream_url", ""))
+	audio.container = str(data.get("container", ""))
+	audio.codec = str(data.get("codec", ""))
+	audio.bitrate = int(data.get("bitrate", 0))
+	audio.duration_seconds = float(data.get("duration_seconds", 0.0))
+	audio.confidence = float(data.get("confidence", 0.0))
+	audio.expires_at = int(data.get("expires_at", 0))
+	audio.headers = (data.get("headers", {}) as Dictionary).duplicate(true)
+	return audio

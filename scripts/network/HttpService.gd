@@ -11,10 +11,13 @@ var _active: Dictionary = {}
 var network_enabled: bool = true
 
 func get_json(url: String, headers: PackedStringArray = PackedStringArray(), timeout_seconds: float = 12.0, retries: int = 1) -> int:
-	return _enqueue(url, headers, "json", timeout_seconds, retries, true)
+	return _enqueue(url, headers, "json", timeout_seconds, retries, true, HTTPClient.METHOD_GET, "")
+
+func post_json(url: String, body: String, headers: PackedStringArray = PackedStringArray(), timeout_seconds: float = 12.0, retries: int = 1) -> int:
+	return _enqueue(url, headers, "json", timeout_seconds, retries, true, HTTPClient.METHOD_POST, body)
 
 func get_bytes(url: String, headers: PackedStringArray = PackedStringArray(), timeout_seconds: float = 12.0, retries: int = 0) -> int:
-	return _enqueue(url, headers, "bytes", timeout_seconds, retries, false)
+	return _enqueue(url, headers, "bytes", timeout_seconds, retries, false, HTTPClient.METHOD_GET, "")
 
 func cancel(request_id: int) -> void:
 	for index: int in range(_queue.size() - 1, -1, -1):
@@ -26,7 +29,7 @@ func cancel(request_id: int) -> void:
 		_active[request_id].node.cancel_request()
 		_finish(request_id, false, null, "cancelled", 0)
 
-func _enqueue(url: String, headers: PackedStringArray, kind: String, timeout_seconds: float, retries: int, priority: bool) -> int:
+func _enqueue(url: String, headers: PackedStringArray, kind: String, timeout_seconds: float, retries: int, priority: bool, method: int, body: String) -> int:
 	var id := _next_id
 	_next_id += 1
 	if not network_enabled:
@@ -35,7 +38,7 @@ func _enqueue(url: String, headers: PackedStringArray, kind: String, timeout_sec
 	if not url.begins_with("https://"):
 		request_completed.emit.call_deferred(id, false, null, "unavailable", 0)
 		return id
-	var item := {"id": id, "url": url, "headers": headers, "kind": kind, "timeout": timeout_seconds, "retries": retries}
+	var item := {"id": id, "url": url, "headers": headers, "kind": kind, "timeout": timeout_seconds, "retries": retries, "method": method, "body": body}
 	if priority:
 		_queue.push_front(item)
 	else:
@@ -51,7 +54,7 @@ func _pump() -> void:
 		node.timeout = float(item.timeout)
 		_active[item.id] = {"node": node, "item": item}
 		node.request_completed.connect(_on_http_completed.bind(int(item.id)))
-		var error := node.request(str(item.url), item.headers)
+		var error := node.request(str(item.url), item.headers, int(item.method), str(item.body))
 		if error != OK:
 			_finish(int(item.id), false, null, _result_error(error), 0)
 

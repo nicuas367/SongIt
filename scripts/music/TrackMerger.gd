@@ -6,18 +6,29 @@ const TITLE_SIMILARITY_THRESHOLD := 0.82
 const ARTIST_SIMILARITY_THRESHOLD := 0.58
 
 func merge(catalog_tracks: Array[OnlineTrack], metadata_tracks: Array[OnlineTrack]) -> Array[OnlineTrack]:
+	return merge_many([catalog_tracks, metadata_tracks])
+
+func merge_many(groups: Array) -> Array[OnlineTrack]:
 	var merged: Array[OnlineTrack] = []
-	for track: OnlineTrack in catalog_tracks + metadata_tracks:
-		var candidate := OnlineTrack.from_dictionary(track.to_dictionary())
-		_ensure_source_id(candidate)
-		var matching_index := _find_match(merged, candidate)
-		if matching_index < 0:
-			merged.append(candidate)
-		else:
-			merged[matching_index] = _combine(merged[matching_index], candidate)
+	for group: Variant in groups:
+		if not group is Array:
+			continue
+		for value: Variant in group:
+			if not value is OnlineTrack:
+				continue
+			var candidate := OnlineTrack.from_dictionary(value.to_dictionary())
+			_ensure_source_id(candidate)
+			var matching_index := _find_match(merged, candidate)
+			if matching_index < 0:
+				merged.append(candidate)
+			else:
+				merged[matching_index] = _combine(merged[matching_index], candidate)
 	return _dedupe_final(merged)
 
 func tracks_match(left: OnlineTrack, right: OnlineTrack) -> bool:
+	for provider_id: Variant in left.source_ids:
+		if right.source_ids.has(provider_id) and str(left.source_ids[provider_id]) != str(right.source_ids[provider_id]):
+			return false
 	if not left.isrc.is_empty() and left.isrc.to_upper() == right.isrc.to_upper():
 		return true
 	var left_title := TrackMatcher.normalize_text(left.title)
@@ -58,6 +69,13 @@ func _combine(left: OnlineTrack, right: OnlineTrack) -> OnlineTrack:
 	if result.release_date.is_empty(): result.release_date = right.release_date
 	if result.country.is_empty(): result.country = right.country
 	if result.genre.is_empty(): result.genre = right.genre
+	if result.channel.is_empty(): result.channel = right.channel
+	result.view_count = maxi(result.view_count, right.view_count)
+	if result.search_position <= 0 or (right.search_position > 0 and right.search_position < result.search_position): result.search_position = right.search_position
+	result.official = result.official or right.official
+	result.topic = result.topic or right.topic
+	for metadata_key: Variant in right.raw_metadata:
+		if not result.raw_metadata.has(metadata_key): result.raw_metadata[metadata_key] = right.raw_metadata[metadata_key]
 	result.explicit = result.explicit or right.explicit
 	result.provider_score = maxf(result.provider_score, right.provider_score)
 	result.popularity_hint = maxf(result.popularity_hint, right.popularity_hint)

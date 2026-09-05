@@ -6,16 +6,24 @@ const COUNTRY := "ES"
 var _http: HttpService
 var _pending: Dictionary = {}
 
-func initialize(http_service: HttpService) -> void:
-	_http = http_service
-	if not _http.request_completed.is_connected(_on_http_completed):
+func _init() -> void:
+	super()
+	id = "itunes"
+	name = "iTunes Search"
+	version = "1.0.0"
+
+func initialize(context: Variant = null) -> bool:
+	_http = context as HttpService
+	if _http != null and not _http.request_completed.is_connected(_on_http_completed):
 		_http.request_completed.connect(_on_http_completed)
+	initialized = _http != null
+	return initialized
 
 func get_provider_id() -> String:
 	return "itunes"
 
 func is_available() -> bool:
-	return _http != null and _http.network_enabled
+	return enabled and initialized and _http != null and _http.network_enabled
 
 func request_search(query: String, limit: int = 20, request_token: int = 0) -> int:
 	var encoded := "term=%s&media=music&entity=song&country=%s&limit=%d" % [

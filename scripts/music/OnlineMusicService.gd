@@ -4,12 +4,13 @@ signal search_started(query: String)
 signal search_completed(query: String, results: Array[OnlineTrack])
 signal search_failed(query: String, error_message: String)
 
-const SEARCH_ALGORITHM_VERSION: int = 2
+const SEARCH_ALGORITHM_VERSION: int = 4
 const CACHE_TTL_MSEC := 15 * 60 * 1000
-const CATALOG_TIMEOUT_SECONDS := 8.0
-const METADATA_TIMEOUT_SECONDS := 10.0
+const PROVIDER_TIMEOUT_SECONDS := 15.0
+
 var http_service: HttpService
 var cover_cache: CoverCache
+var plugin_manager: SongPluginManager
 var catalog_provider: CatalogSearchProvider
 var metadata_provider: MetadataProvider
 var provider: MetadataProvider
@@ -19,6 +20,7 @@ var _results: Array[OnlineTrack] = []
 var _cache: Dictionary = {}
 var _generation: int = 0
 var _queries: Dictionary = {}
+var _metadata_callbacks: Dictionary = {}
 
 func _ready() -> void:
 	http_service = HttpService.new()
@@ -26,45 +28,93 @@ func _ready() -> void:
 	cover_cache = CoverCache.new()
 	add_child(cover_cache)
 	cover_cache.initialize(http_service)
-	set_catalog_provider(ITunesSearchProvider.new())
-	set_metadata_provider(MusicBrainzMetadataProvider.new())
-
-func set_catalog_provider(value: CatalogSearchProvider) -> void:
-	if catalog_provider != null and catalog_provider.search_completed.is_connected(_on_catalog_completed):
-		catalog_provider.search_completed.disconnect(_on_catalog_completed)
-	catalog_provider = value
-	if catalog_provider is ITunesSearchProvider:
-		catalog_provider.initialize(http_service)
-	if catalog_provider != null:
-		catalog_provider.search_completed.connect(_on_catalog_completed)
-
-func set_metadata_provider(value: MetadataProvider) -> void:
-	if metadata_provider != null and metadata_provider.search_completed.is_connected(_on_metadata_completed):
-		metadata_provider.search_completed.disconnect(_on_metadata_completed)
-	metadata_provider = value
-	provider = value
-	if metadata_provider is MusicBrainzMetadataProvider:
-		metadata_provider.initialize(http_service)
-	if metadata_provider != null:
-		metadata_provider.search_completed.connect(_on_metadata_completed)
-
-# Compatibility hook used by existing tests and single-provider diagnostics.
-func set_provider(value: MetadataProvider) -> void:
-	set_catalog_provider(null)
-	set_metadata_provider(value)
+	restore_default_providers()
 
 func restore_default_providers() -> void:
-	set_catalog_provider(ITunesSearchProvider.new())
-	set_metadata_provider(MusicBrainzMetadataProvider.new())
+	_disconnect_metadata_plugins()
+	plugin_manager = SongPluginManager.new()
+	var youtube := YouTubeMusicMetadataPlugin.new()
+	catalog_provider = ITunesSearchProvider.new()
+	metadata_provider = MusicBrainzMetadataProvider.new()
+	provider = metadata_provider
+	_register_metadata_plugin(youtube)
+	_register_metadata_plugin(catalog_provider)
+	_register_metadata_plugin(metadata_provider)
+	plugin_manager.set_default_plugin(SongPluginManager.PluginAbility.METADATA, "youtube")
+	plugin_manager.set_fallback_order(SongPluginManager.PluginAbility.METADATA, ["youtube", "itunes", "musicbrainz"])
+	plugin_manager.register_plugin(YouTubeAudioSourcePlugin.new())
+	plugin_manager.register_plugin(JioSaavnAudioSourcePlugin.new())
+	plugin_manager.set_default_plugin(SongPluginManager.PluginAbility.AUDIO_SOURCE, "youtube_audio")
+	plugin_manager.set_fallback_order(SongPluginManager.PluginAbility.AUDIO_SOURCE, ["youtube_audio", "jiosaavn_audio"])
+	plugin_manager.register_plugin(SpotifyMetadataPlugin.new())
+	plugin_manager.register_plugin(SpotifyAuthenticationPlugin.new())
+
+func set_catalog_provider(value: CatalogSearchProvider) -> void:
+	catalog_provider = value
+	_rebuild_compatibility_providers()
+
+func set_metadata_provider(value: MetadataProvider) -> void:
+	metadata_provider = value
+	provider = value
+	_rebuild_compatibility_providers()
+
+# Compatibility hook used by deterministic tests and provider diagnostics.
+func set_provider(value: MetadataProvider) -> void:
+	catalog_provider = null
+	metadata_provider = value
+	provider = value
+	_rebuild_compatibility_providers()
+
+func set_metadata_plugins_for_testing(plugins: Array[SongMetadataPlugin]) -> void:
+	catalog_provider = null
+	metadata_provider = null
+	provider = null
+	_disconnect_metadata_plugins()
+	if plugin_manager == null:
+		plugin_manager = SongPluginManager.new()
+	else:
+		plugin_manager.clear_plugins_with_ability(SongPluginManager.PluginAbility.METADATA)
+	for plugin: SongMetadataPlugin in plugins:
+		_register_metadata_plugin(plugin)
+
+func _rebuild_compatibility_providers() -> void:
+	_disconnect_metadata_plugins()
+	if plugin_manager == null:
+		plugin_manager = SongPluginManager.new()
+	else:
+		plugin_manager.clear_plugins_with_ability(SongPluginManager.PluginAbility.METADATA)
+	if catalog_provider != null:
+		_register_metadata_plugin(catalog_provider)
+	if metadata_provider != null:
+		_register_metadata_plugin(metadata_provider)
+
+func _register_metadata_plugin(plugin: SongMetadataPlugin) -> void:
+	if plugin == null:
+		return
+	plugin_manager.register_plugin(plugin, http_service)
+	var callback := Callable(self, "_on_plugin_search_completed").bind(plugin.id)
+	plugin.search_completed.connect(callback)
+	_metadata_callbacks[plugin.id] = {"plugin": plugin, "callback": callback}
+
+func _disconnect_metadata_plugins() -> void:
+	for value: Variant in _metadata_callbacks.values():
+		if not value is Dictionary:
+			continue
+		var entry: Dictionary = value
+		var plugin: SongMetadataPlugin = entry.get("plugin") as SongMetadataPlugin
+		var callback: Callable = entry.get("callback", Callable())
+		if plugin != null and callback.is_valid() and plugin.search_completed.is_connected(callback):
+			plugin.search_completed.disconnect(callback)
+	_metadata_callbacks.clear()
 
 func search(query: String, limit: int = 20) -> void:
 	var normalized := normalize_query(query)
 	_generation += 1
 	var token := _generation
-	if catalog_provider != null: catalog_provider.cancel_requests_before(token)
-	if metadata_provider != null: metadata_provider.cancel_requests_before(token)
+	for plugin: SongPlugin in plugin_manager.get_plugins_with_ability(SongPluginManager.PluginAbility.METADATA):
+		(plugin as SongMetadataPlugin).cancel_requests_before(token)
 	if normalized.length() < 2:
-		clear_results()
+		_results.clear()
 		search_failed.emit(normalized, "query_too_short")
 		return
 	search_started.emit(normalized)
@@ -77,86 +127,70 @@ func search(query: String, limit: int = 20) -> void:
 			return
 		_cache.erase(cache_key)
 	var context := {
-		"query": normalized, "limit": clampi(limit, 1, 20),
-		"catalog_pending": false, "metadata_pending": false,
-		"catalog_results": [], "metadata_results": [],
-		"catalog_error": "", "metadata_error": "",
-		"catalog_succeeded": false, "metadata_succeeded": false
+		"query": normalized, "raw_query": query.strip_edges(), "limit": clampi(limit, 1, 30),
+		"pending": {}, "results": {}, "errors": {}, "succeeded": {}
 	}
 	_queries[token] = context
-	var provider_query := query.strip_edges()
-	_start_catalog(token, provider_query, int(context.limit))
-	_start_metadata(token, provider_query, int(context.limit))
+	var plugins := plugin_manager.get_plugins_with_ability(SongPluginManager.PluginAbility.METADATA)
+	for base_plugin: SongPlugin in plugins:
+		var plugin := base_plugin as SongMetadataPlugin
+		var plugin_id := plugin.id
+		if not plugin.is_available():
+			context.errors[plugin_id] = "offline"
+			plugin_manager.report_failure(plugin_id, "offline")
+			continue
+		context.pending[plugin_id] = true
+		plugin.request_search(str(context.raw_query), int(context.limit), token)
+		_watch_timeout(token, plugin_id, PROVIDER_TIMEOUT_SECONDS)
 	_try_finalize(token)
 
-func _start_catalog(token: int, query: String, limit: int) -> void:
-	var context: Dictionary = _queries[token]
-	if catalog_provider == null or not catalog_provider.is_available():
-		context.catalog_error = "offline"
-		return
-	context.catalog_pending = true
-	catalog_provider.request_search(query, limit, token)
-	_watch_timeout(token, "catalog", CATALOG_TIMEOUT_SECONDS)
-
-func _start_metadata(token: int, query: String, limit: int) -> void:
-	var context: Dictionary = _queries[token]
-	if metadata_provider == null or not metadata_provider.is_available():
-		context.metadata_error = "offline"
-		return
-	context.metadata_pending = true
-	metadata_provider.request_search(query, limit, token)
-	_watch_timeout(token, "metadata", METADATA_TIMEOUT_SECONDS)
-
-func _watch_timeout(token: int, kind: String, seconds: float) -> void:
+func _watch_timeout(token: int, plugin_id: String, seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
 	if not _queries.has(token):
 		return
 	var context: Dictionary = _queries[token]
-	var pending_key := kind + "_pending"
-	if bool(context.get(pending_key, false)):
-		context[pending_key] = false
-		context[kind + "_error"] = "timeout"
+	if bool((context.pending as Dictionary).get(plugin_id, false)):
+		context.pending[plugin_id] = false
+		context.errors[plugin_id] = "timeout"
+		plugin_manager.report_failure(plugin_id, "timeout")
 		_try_finalize(token)
 
-func _on_catalog_completed(token: int, results: Array[OnlineTrack], error_code: String) -> void:
+func _on_plugin_search_completed(token: int, results: Array[OnlineTrack], error_code: String, plugin_id: String) -> void:
 	if not _queries.has(token):
 		return
 	var context: Dictionary = _queries[token]
-	if not bool(context.catalog_pending):
+	if not bool((context.pending as Dictionary).get(plugin_id, false)):
 		return
-	context.catalog_pending = false
-	context.catalog_results = results
-	context.catalog_error = error_code
-	context.catalog_succeeded = error_code.is_empty()
-	_try_finalize(token)
-
-func _on_metadata_completed(token: int, results: Array[OnlineTrack], error_code: String) -> void:
-	if not _queries.has(token):
-		return
-	var context: Dictionary = _queries[token]
-	if not bool(context.metadata_pending):
-		return
-	context.metadata_pending = false
-	context.metadata_results = results
-	context.metadata_error = error_code
-	context.metadata_succeeded = error_code.is_empty()
+	context.pending[plugin_id] = false
+	context.results[plugin_id] = results
+	context.errors[plugin_id] = error_code
+	context.succeeded[plugin_id] = error_code.is_empty()
+	if error_code.is_empty():
+		plugin_manager.report_success(plugin_id)
+	else:
+		plugin_manager.report_failure(plugin_id, error_code)
 	_try_finalize(token)
 
 func _try_finalize(token: int) -> void:
 	if not _queries.has(token):
 		return
 	var context: Dictionary = _queries[token]
-	if bool(context.catalog_pending) or bool(context.metadata_pending):
-		return
+	for pending: Variant in (context.pending as Dictionary).values():
+		if bool(pending):
+			return
 	_queries.erase(token)
 	if token != _generation:
 		return
-	if not bool(context.catalog_succeeded) and not bool(context.metadata_succeeded):
-		search_failed.emit(str(context.query), _combined_error(str(context.catalog_error), str(context.metadata_error)))
+	var success_count := 0
+	var groups: Array = []
+	for plugin_id: Variant in context.succeeded:
+		if bool(context.succeeded[plugin_id]):
+			success_count += 1
+			groups.append(_as_tracks((context.results as Dictionary).get(plugin_id, [])))
+	if success_count == 0:
+		search_failed.emit(str(context.query), _combined_error(context.errors))
 		return
-	var catalog_tracks := _as_tracks(context.catalog_results)
-	var metadata_tracks := _as_tracks(context.metadata_results)
-	var merged := merger.merge(catalog_tracks, metadata_tracks)
+	var merged := merger.merge_many(groups)
 	_results = ranker.rank(str(context.query), merged)
 	if _results.size() > int(context.limit):
 		_results.resize(int(context.limit))
@@ -183,15 +217,21 @@ func set_network_enabled(value: bool) -> void:
 func _cache_key(query: String) -> String:
 	return "%d|%s" % [SEARCH_ALGORITHM_VERSION, query]
 
-func _combined_error(catalog_error: String, metadata_error: String) -> String:
-	if catalog_error == "offline" and metadata_error == "offline": return "offline"
-	if catalog_error == "timeout" and metadata_error == "timeout": return "timeout"
-	return catalog_error if not catalog_error.is_empty() else metadata_error if not metadata_error.is_empty() else "unavailable"
+func _combined_error(errors: Dictionary) -> String:
+	var codes: Array = errors.values()
+	if codes.has("rate_limited"):
+		return "rate_limited"
+	if codes.has("offline"):
+		return "offline"
+	if codes.has("timeout"):
+		return "timeout"
+	return str(codes[0]) if not codes.is_empty() else "unavailable"
 
 func _as_tracks(values: Array) -> Array[OnlineTrack]:
 	var tracks: Array[OnlineTrack] = []
 	for value: Variant in values:
-		if value is OnlineTrack: tracks.append(value)
+		if value is OnlineTrack:
+			tracks.append(value)
 	return tracks
 
 func _copy_tracks(source: Array[OnlineTrack]) -> Array[OnlineTrack]:
@@ -203,10 +243,11 @@ func _copy_tracks(source: Array[OnlineTrack]) -> Array[OnlineTrack]:
 func _debug_ranking(query: String, tracks: Array[OnlineTrack]) -> void:
 	if not OS.is_debug_build():
 		return
-	print("[SmartSearch] query=", query)
+	print("[SmartSearch v4] query=", query)
 	for index: int in range(mini(tracks.size(), 10)):
 		var track := tracks[index]
-		print("%d. %s — %s | score=%.1f | sources=%s" % [
-			index + 1, track.title, track.get_display_artist(), track.local_relevance_score,
+		print("%d. %s - %s | video=%s | channel=%s | views=%d | position=%d | score=%.1f | sources=%s" % [
+			index + 1, track.title, track.get_display_artist(), str(track.source_ids.get("youtube", "")),
+			track.channel, track.view_count, track.search_position, track.local_relevance_score,
 			",".join(track.source_ids.keys())
 		])

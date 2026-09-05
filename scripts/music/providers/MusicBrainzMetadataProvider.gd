@@ -10,16 +10,24 @@ var _pending: Dictionary = {}
 var _request_queue: Array[Dictionary] = []
 var _processing_queue: bool = false
 
-func initialize(http_service: HttpService) -> void:
-	_http = http_service
-	if not _http.request_completed.is_connected(_on_http_completed):
+func _init() -> void:
+	super()
+	id = "musicbrainz"
+	name = "MusicBrainz + ListenBrainz"
+	version = "1.0.0"
+
+func initialize(context: Variant = null) -> bool:
+	_http = context as HttpService
+	if _http != null and not _http.request_completed.is_connected(_on_http_completed):
 		_http.request_completed.connect(_on_http_completed)
+	initialized = _http != null
+	return initialized
 
 func get_provider_id() -> String:
 	return "musicbrainz"
 
 func is_available() -> bool:
-	return _http != null and _http.network_enabled
+	return enabled and initialized and _http != null and _http.network_enabled
 
 func request_search(query: String, limit: int = 20, request_token: int = 0) -> int:
 	_request_queue.append({"query": query, "limit": clampi(limit, 1, 100), "token": request_token})
@@ -49,7 +57,7 @@ func _process_queue() -> void:
 		_last_request_msec = Time.get_ticks_msec()
 		var encoded := "query=%s&fmt=json&limit=%d" % [str(item.query).uri_encode(), int(item.limit)]
 		var headers := PackedStringArray(["Accept: application/json", "User-Agent: " + USER_AGENT])
-		var http_id := _http.get_json(SEARCH_URL + "?" + encoded, headers, 12.0, 1)
+		var http_id := _http.get_json(SEARCH_URL + "?" + encoded, headers, 12.0, 0)
 		_pending[http_id] = {"token": int(item.token), "query": str(item.query)}
 	_processing_queue = false
 

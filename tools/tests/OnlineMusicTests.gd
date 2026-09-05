@@ -27,6 +27,21 @@ class FakeCatalogProvider extends CatalogSearchProvider:
 		for track: OnlineTrack in responses.get(query, []): tracks.append(track)
 		search_completed.emit(token, tracks, error_code)
 
+class NamedFakeProvider extends SongMetadataPlugin:
+	var responses: Dictionary = {}
+	var error_code: String = ""
+	func _init(plugin_id: String) -> void:
+		super()
+		id = plugin_id
+	func is_available() -> bool: return enabled
+	func request_search(query: String, _limit: int = 20, token: int = 0) -> int:
+		_emit.call_deferred(query, token)
+		return token
+	func _emit(query: String, token: int) -> void:
+		var tracks: Array[OnlineTrack] = []
+		for value: OnlineTrack in responses.get(query, []): tracks.append(value)
+		search_completed.emit(token, tracks, error_code)
+
 var failures: int = 0
 var completed_queries: Array[String] = []
 
@@ -79,7 +94,25 @@ func run() -> void:
 	var live := _track("Blinding Lights (Live)", "The Weeknd", "itunes", 200.0)
 	check(ranker.score_track("Blinding Lights", studio) > ranker.score_track("Blinding Lights", live), "Unrequested live penalty")
 	check(ranker.score_track("Blinding Lights live", live) > ranker.score_track("Blinding Lights live", studio), "Requested live version allowed")
-	check(OnlineMusicService.SEARCH_ALGORITHM_VERSION == 2 and OnlineMusicService._cache_key("hola") == "2|hola", "Versioned search cache")
+	var original := _track("Boig per tu", "Sau", "itunes", 258.0)
+	original.release_date = "1990-01-01"
+	var later_cover := _track("Boig per tu", "Shakira", "itunes", 224.0)
+	later_cover.release_date = "2014-03-14"
+	var original_ranked := ranker.rank("Boig per tu", [later_cover, original])
+	check(original_ranked[0].get_display_artist() == "Sau", "Earliest exact recording signal")
+	check(OnlineMusicService.SEARCH_ALGORITHM_VERSION == 4 and OnlineMusicService._cache_key("hola") == "4|hola", "Versioned search cache")
+	var youtube := YouTubeMusicMetadataPlugin.new()
+	var youtube_tracks := youtube.map_video_response(_youtube_fixture(), "Hola Soy Pro")
+	check(youtube_tracks.size() == 1, "YouTube video mapping")
+	check(youtube_tracks[0].title == "Hola Soy Pro" and youtube_tracks[0].source_ids.get("youtube") == "w9GwwXX5FJs", "YouTube-only identity")
+	check(youtube_tracks[0].get_display_artist().contains("Agustin51") and youtube_tracks[0].official, "YouTube artist and official signal")
+	check(youtube_tracks[0].view_count == 1135103 and youtube_tracks[0].search_position == 1, "YouTube popularity evidence")
+	var youtube_ranked := ranker.rank("Hola Soy Pro", youtube_tracks)
+	check(youtube_ranked.size() == 1 and youtube_ranked[0].source_ids.has("youtube"), "YouTube-only tracks remain valid")
+	var audio_plugin := YouTubeAudioSourcePlugin.new()
+	audio_plugin.initialize()
+	var audio_matches := audio_plugin.search_matches(youtube_tracks[0])
+	check(audio_matches.size() == 1 and audio_matches[0].source_id == "w9GwwXX5FJs", "Known YouTube candidate is tried first")
 	var cover_bytes := FileAccess.get_file_as_bytes("res://assets/images/logo_song_it.png")
 	var cached_cover := OnlineMusicService.cover_cache._save_image("https://example.invalid/song-it-cover.png", cover_bytes)
 	check(not cached_cover.is_empty() and FileAccess.file_exists(cached_cover), "Cover cache write")
@@ -123,6 +156,17 @@ func run() -> void:
 	OnlineMusicService.search("both providers fail")
 	for frame: int in range(5): await get_tree().process_frame
 	check(failure_codes.has("offline"), "All-provider failure classification")
+	var failed_youtube := NamedFakeProvider.new("youtube")
+	var working_itunes := NamedFakeProvider.new("itunes")
+	var working_musicbrainz := NamedFakeProvider.new("musicbrainz")
+	failed_youtube.error_code = "provider_down"
+	working_itunes.responses = {"provider fallback": [_track("Provider Fallback", "Fallback Artist", "itunes", 180.0)]}
+	working_musicbrainz.responses = {"provider fallback": [_track("Provider Fallback", "Fallback Artist", "musicbrainz", 180.0)]}
+	OnlineMusicService.set_metadata_plugins_for_testing([failed_youtube, working_itunes, working_musicbrainz])
+	OnlineMusicService.search("provider fallback")
+	for frame: int in range(5): await get_tree().process_frame
+	check(not OnlineMusicService.get_last_results().is_empty(), "YouTube failure preserves other providers")
+	check(OnlineMusicService.plugin_manager.get_plugin_health("youtube") == SongPluginManager.HealthState.DEGRADED, "Failed provider health recorded")
 	check(is_equal_approx(screen_search_debounce(), 0.5), "500 ms debounce")
 	OnlineMusicService.set_network_enabled(false)
 	var screen: Control = load("res://scenes/screens/SongLibrary.tscn").instantiate()
@@ -152,6 +196,7 @@ func run() -> void:
 	check(screen.builtin_songs_container.visible and not screen.online_results.visible, "Return to library")
 	screen.queue_free()
 	OnlineMusicService.set_network_enabled(true)
+	OnlineMusicService.restore_default_providers()
 	print("ONLINE_MUSIC_TESTS: ", "PASS" if failures == 0 else "FAIL", " failures=", failures)
 	get_tree().quit(0 if failures == 0 else 1)
 
@@ -178,6 +223,16 @@ func _itunes_fixture() -> Dictionary:
 		"artworkUrl100": "http://example.com/100x100bb.jpg", "trackViewUrl": "https://music.apple.com/track/123",
 		"collectionViewUrl": "https://music.apple.com/album/789", "country": "ESP",
 		"primaryGenreName": "Pop", "releaseDate": "2024-01-01T00:00:00Z", "trackExplicitness": "notExplicit"}
+
+func _youtube_fixture() -> Dictionary:
+	return {"contents": [{"videoRenderer": {
+		"videoId": "w9GwwXX5FJs",
+		"title": {"runs": [{"text": "Hola Soy Pro - Peereira7, Agustin51 (Video oficial)"}]},
+		"ownerText": {"runs": [{"text": "Peereira7 y Agustin51"}]},
+		"lengthText": {"simpleText": "3:53"},
+		"viewCountText": {"simpleText": "1.135.103 visualizaciones"},
+		"thumbnail": {"thumbnails": [{"url": "https://i.ytimg.com/vi/w9GwwXX5FJs/hqdefault.jpg", "width": 480, "height": 360}]}
+	}}]}
 
 func _track(title: String, artist: String, source: String, duration: float) -> OnlineTrack:
 	var value := OnlineTrack.new()

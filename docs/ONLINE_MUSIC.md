@@ -1,57 +1,65 @@
 # Online Music Architecture
 
-Prototype 18A.1 provides multi-provider metadata discovery only. It does not resolve, download, analyze, or play commercial audio.
+Prototype 18 discovery is metadata-only. It does not resolve, download, analyze, or play online audio.
 
-## Architecture
+## Discovery Flow
 
-`OnlineMusicService` coordinates two independent search roles over the shared HTTPS-only `HttpService`:
+`OnlineMusicService` owns `SongPluginManager`, shared HTTPS transport, cover cache, merger, and ranker. The default metadata plugins are:
 
-- `ITunesSearchProvider` implements `CatalogSearchProvider` and supplies human-oriented catalog search, artwork, store links, duration, release, genre, country, and explicitness metadata.
-- `MusicBrainzMetadataProvider` remains the structured metadata source for MBIDs, ISRCs, artist credits, releases, duration, and Cover Art Archive references.
+1. `YouTubeMusicMetadataPlugin`, which combines YouTube Music song renderers with general YouTube video discovery;
+2. `ITunesSearchProvider`, for public catalog metadata and artwork;
+3. `MusicBrainzMetadataProvider`, for recording IDs, ISRC, releases, credits, and duration.
 
-Both searches run concurrently. `TrackMerger` combines likely recordings, then `TrackRanker` computes the final provider-neutral order. `OnlineTrack` preserves the compatibility `source` and `source_id` fields while `source_ids` carries every known provider identifier.
+Every enabled provider runs independently. Results are merged by ISRC or compatible title, artist, and duration. Distinct IDs from the same provider are never merged. `TrackRanker` then applies provider-neutral Smart Search v4 scoring. Provider health is updated after every request.
 
-`ResolvedAudio` and `AudioSourceProvider` remain separate skeletons. Search results are metadata and cannot be mistaken for playable audio.
+The UI receives only `OnlineTrack` values. It neither knows provider order nor displays provider names and technical scores. Selecting an online result still opens metadata detail and cannot replace a playable local song.
 
-## Search Flow
+## Smart Search V4
 
-1. Music waits 500 ms after typing or accepts Enter.
-2. The service normalizes the query and checks its 15-minute memory cache.
-3. iTunes and MusicBrainz search in parallel with independent 8-second and 10-second service deadlines.
-4. A partial provider failure still returns results from the provider that completed successfully.
-5. `TrackMerger` matches by ISRC first, then normalized title, artist similarity, and an eight-second duration tolerance.
-6. `TrackRanker` orders merged results and removes candidates below the related-result threshold.
-7. The UI shows strong matches under `Resultats` and medium matches under `Resultats relacionats`. Provider names and technical scores stay out of release UI.
-8. Selecting a result stores metadata in `GameState` and opens detail. It does not navigate to Difficulty or replace the current playable song.
+The memory-cache key starts with `SEARCH_ALGORITHM_VERSION = 4`. Entries expire after 15 minutes.
 
-The cache key includes normalized query plus `SEARCH_ALGORITHM_VERSION`, currently `2`, so ranking changes invalidate old entries.
+Ranking priorities are title exactness, artist intent, version correctness, provider search relevance, bounded popularity, duration, and metadata quality. Exact title receives 140 points, a contiguous title 110, complete tokens 70, and correct token order 40. Missing title tokens and weak overlap are strongly penalized. Explicit artist intent receives up to 80 points.
 
-## Ranking
+YouTube views are parsed only when the provider returns them and are log-normalized into a capped bonus. They are never shown as cross-provider global popularity and cannot compensate for a different title. Search position, official video/audio, verified artist, and Topic/catalog hints are bounded boosts. Unrequested live, cover, karaoke, slowed, sped-up, nightcore, reaction, one-hour, instrumental, extended, reverb, remix, acoustic, and 8D versions are penalized.
 
-Title relevance is dominant: exact title, contiguous phrase, complete token coverage, and token order receive the largest boosts. For queries such as `Believer Imagine Dragons`, the ranker detects a likely title prefix and artist suffix and strongly rewards the matching artist. Provider ordering is only a small hint.
+Debug builds log title, artist, YouTube video ID, channel, returned view count, provider position, final score, and all source IDs. Normal UI omits this diagnostic data.
 
-Small bonuses cover duration, ISRC, artwork, album, MBID, and multi-provider agreement. Catalog repetition can contribute a capped popularity hint; it is not presented as global listening popularity.
+## YouTube Discovery
 
-Unless explicitly requested in the query, karaoke, live, cover, slowed, sped-up, nightcore, remix, instrumental, acoustic, reverb, 8D, and generic version labels are penalized. Main and related thresholds are centralized in `TrackRanker`.
+YouTube Music has no public anonymous search API intended for this use. The provider currently uses its undocumented InnerTube JSON response and a defensive recursive renderer parser. It searches both the Music songs shelf and general YouTube because legitimate YouTube-only tracks such as `Hola Soy Pro` are absent from the Music catalog.
 
-In debug builds, the service logs the top ten titles, artists, local scores, and merged source IDs. These details are not shown in normal UI.
+This is intentionally isolated behind `SongMetadataPlugin`. Schema changes can degrade YouTube without breaking iTunes, MusicBrainz, local imports, bundled songs, or gameplay. The implementation requires no user cookie, API key, subprocess, or remote executable code.
 
-## Provider Rules
+The provider preserves:
 
-iTunes uses the public HTTPS [Search API](https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/iTuneSearchAPI/Searching.html) with `media=music`, `entity=song`, a bounded result count, and storefront `ES`. It never uses or downloads preview audio for gameplay.
+- title and artist/channel;
+- duration and thumbnail;
+- video ID under `source_ids["youtube"]`;
+- search position;
+- returned view count and derived bounded popularity;
+- official/Topic signals;
+- minimal raw diagnostic metadata.
 
-MusicBrainz requests identify Song it and are spaced by at least 1.1 seconds, following the official [API rate-limit policy](https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting). Search uses the official JSON [recording search API](https://musicbrainz.org/doc/MusicBrainz_API/Search).
+## Public Provider Rules
 
-## Covers
+iTunes uses Apple's public [Search API](https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/iTuneSearchAPI/Searching.html) with a bounded result count and ES storefront. Preview audio is not used for gameplay.
 
-Covers use HTTPS iTunes artwork URLs or official [Cover Art Archive](https://musicbrainz.org/doc/Cover_Art_Archive/API) endpoints. Cards request artwork lazily, with at most three active downloads. Valid JPEG/PNG data is resized to at most 512 pixels and stored under `user://online_cover_cache/`. A failed image keeps the existing code-rendered placeholder.
+MusicBrainz uses the official [recording search API](https://musicbrainz.org/doc/MusicBrainz_API/Search), identifies Song it, and spaces requests according to the [rate-limit policy](https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting). ListenBrainz is documented for later public popularity/recommendation and opt-in scrobbling work; it is not a required dependency.
 
-## Errors And Safety
+## Audio Resolution Boundary
 
-`HttpService` centralizes TLS-enabled HTTPS requests, timeouts, response-size limits, one metadata retry, JSON validation, cancellation, and user-safe errors. No API key, subprocess, cleartext request, editor-only API, or provider audio is used.
+`YouTubeAudioSourcePlugin` is prepared but unavailable until 18B supplies a verified resolver. If an `OnlineTrack` already has a YouTube ID, that candidate is first. `AudioMatchCache` stores only track identity, provider, candidate data, score, and update time.
 
-## Roadmap
+`ResolvedAudio` models provider, source ID, stream URL, container, codec, bitrate, duration, confidence, expiry, and required headers. Final stream URLs are temporary and must never be permanently cached. A failed cached candidate is invalidated before alternatives are searched.
 
-- Spotify: a future `SpotifyMetadataProvider` can enrich linked-account liked songs, recents, top tracks, discovery, and other personal sources without changing merger or ranker contracts.
-- 18B: implement `YouTubeAudioSourceProvider`, use `TrackMatcher` to compare source candidates, and return `ResolvedAudio` with confidence.
-- 18C: add lawful temporary audio caching, analysis v2, and the existing gameplay flow after a source has been reliably resolved.
+Android and desktop have separate resolver classes. The planned Android path is a maintained native bridge such as NewPipeExtractor after legal, packaging, ABI, and device validation. Desktop will use a separately packaged resolver and will not depend on Android libraries.
+
+The future playable flow remains:
+
+`ResolvedAudio -> bounded temporary audio cache -> compatible decode -> Music Analysis v2 -> SongMap -> DifficultySelect -> Gameplay`
+
+## Covers And Safety
+
+Covers remain lazy HTTPS downloads with at most three active requests and a 512-pixel disk cache under `user://online_cover_cache/`. Failed images keep the code-rendered fallback.
+
+`HttpService` centralizes HTTPS GET/POST, timeouts, response-size limits, retries, JSON validation, cancellation, and safe errors. Search-generation tokens prevent stale results from overwriting newer queries. No provider failure is allowed to crash the game.

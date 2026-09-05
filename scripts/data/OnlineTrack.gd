@@ -22,6 +22,12 @@ var source_ids: Dictionary = {}
 var country: String = ""
 var genre: String = ""
 var collection_external_url: String = ""
+var channel: String = ""
+var view_count: int = 0
+var search_position: int = 0
+var official: bool = false
+var topic: bool = false
+var raw_metadata: Dictionary = {}
 
 func to_dictionary() -> Dictionary:
 	return {
@@ -32,7 +38,9 @@ func to_dictionary() -> Dictionary:
 		"metadata_score": metadata_score, "provider_score": provider_score,
 		"local_relevance_score": local_relevance_score, "popularity_hint": popularity_hint,
 		"source_ids": source_ids.duplicate(true), "country": country, "genre": genre,
-		"collection_external_url": collection_external_url
+		"collection_external_url": collection_external_url, "channel": channel,
+		"view_count": view_count, "search_position": search_position,
+		"official": official, "topic": topic, "raw_metadata": raw_metadata.duplicate(true)
 	}
 
 static func from_dictionary(data: Dictionary) -> OnlineTrack:
@@ -59,6 +67,12 @@ static func from_dictionary(data: Dictionary) -> OnlineTrack:
 	track.country = str(data.get("country", ""))
 	track.genre = str(data.get("genre", ""))
 	track.collection_external_url = str(data.get("collection_external_url", ""))
+	track.channel = str(data.get("channel", ""))
+	track.view_count = int(data.get("view_count", 0))
+	track.search_position = int(data.get("search_position", 0))
+	track.official = bool(data.get("official", false))
+	track.topic = bool(data.get("topic", false))
+	track.raw_metadata = (data.get("raw_metadata", {}) as Dictionary).duplicate(true)
 	if track.source_ids.is_empty() and not track.source.is_empty() and not track.source_id.is_empty():
 		track.source_ids[track.source] = track.source_id
 	return track
