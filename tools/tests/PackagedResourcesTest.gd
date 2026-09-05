@@ -17,7 +17,7 @@ func run() -> void:
 			push_error("Exported song missing: " + str(song.path))
 			quit(1)
 			return
-	for path: String in ["res://scenes/screens/Tutorial.tscn", "res://scripts/gameplay/RhythmNote.gd", "res://assets/images/logo_song_it.png"]:
+	for path: String in ["res://scenes/screens/Tutorial.tscn", "res://scripts/gameplay/RhythmNote.gd", "res://scripts/data/OnlineTrack.gd", "res://scripts/music/OnlineMusicService.gd", "res://assets/images/logo_song_it.png"]:
 		if load(path) == null:
 			push_error("Exported resource missing: " + path)
 			quit(1)

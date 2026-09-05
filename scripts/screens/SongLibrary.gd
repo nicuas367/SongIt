@@ -26,6 +26,12 @@ signal settings_requested
 @onready var selected_song_info_label: Label = $MainContent/SelectedSongInfoLabel
 @onready var back_to_home_button: Button = $MainContent/BackToHomeButton
 @onready var file_dialog: FileDialog = $FileDialog
+@onready var search_bar: LineEdit = $MainContent/SearchBar
+@onready var search_debounce_timer: Timer = $SearchDebounceTimer
+@onready var online_results: VBoxContainer = $MainContent/OnlineResults
+@onready var online_status_label: Label = $MainContent/OnlineResults/OnlineStatusLabel
+@onready var online_results_container: VBoxContainer = $MainContent/OnlineResults/OnlineResultsContainer
+@onready var online_track_detail: OnlineTrackDetail = $OnlineTrackDetail
 
 const BUILTIN_SONGS_MANIFEST_PATH := "res://assets/audio/songs/songs_manifest.json"
 
@@ -40,11 +46,19 @@ func _ready() -> void:
 	profile_nav_button.pressed.connect(_on_profile_pressed)
 	shop_nav_button.pressed.connect(_on_shop_pressed)
 	settings_button.pressed.connect(_on_settings_pressed)
+	search_bar.text_changed.connect(_on_search_text_changed)
+	search_bar.text_submitted.connect(_on_search_submitted)
+	search_debounce_timer.timeout.connect(_perform_search)
+	OnlineMusicService.search_started.connect(_on_online_search_started)
+	OnlineMusicService.search_completed.connect(_on_online_search_completed)
+	OnlineMusicService.search_failed.connect(_on_online_search_failed)
 	_refresh_profile_summary()
 	_refresh_builtin_songs()
 	_refresh_recent_songs()
 	_refresh_song_info()
 	CoreScreens.library(self)
+	get_node("ContentScroll").get_v_scroll_bar().value_changed.connect(_on_library_scrolled)
+	_show_library_content()
 
 func _refresh_profile_summary() -> void:
 	if SaveManager.profile == null:
@@ -198,10 +212,12 @@ func _create_song_row(song_data: Dictionary, target_container: VBoxContainer, pr
 func _select_song(title: String, path: String) -> void:
 	GameState.song_title = title
 	GameState.selected_song_path = path
+	GameState.selected_online_track = null
 	info_label.text = "Tria o importa una canco"
 	_refresh_song_info()
 
 func _on_test_song_pressed() -> void:
+	GameState.selected_song_source = "builtin"
 	_select_song("Test Song", "res://assets/audio/songs/test_song.ogg")
 	song_selected.emit()
 
@@ -209,6 +225,7 @@ func _on_import_song_pressed() -> void:
 	file_dialog.popup_centered_ratio(0.8)
 
 func _on_file_selected(path: String) -> void:
+	GameState.selected_song_source = "local"
 	var title: String = path.get_file()
 	_select_song(title, path)
 	var cover_path: String = AudioMetadataExtractor.extract_cover_to_cache(path)
@@ -228,6 +245,7 @@ func _on_builtin_song_pressed(song_data: Dictionary) -> void:
 		info_label.text = "No s'ha trobat aquest fitxer"
 		return
 	_select_song(title, path)
+	GameState.selected_song_source = "builtin"
 	_save_selected_song_to_recent(cover_path)
 	_refresh_recent_songs()
 	print("Canco seleccionada: ", GameState.selected_song_path)
@@ -247,6 +265,7 @@ func _on_recent_song_pressed(song_data: Dictionary) -> void:
 		info_label.text = "No s'ha trobat aquest fitxer"
 		return
 	_select_song(title, path)
+	GameState.selected_song_source = "builtin" if path.begins_with("res://") else "local"
 	print("Canco seleccionada: ", GameState.selected_song_path)
 	song_selected.emit()
 
@@ -272,3 +291,89 @@ func _on_shop_pressed() -> void:
 
 func _on_settings_pressed() -> void:
 	settings_requested.emit()
+
+func _on_search_text_changed(value: String) -> void:
+	search_debounce_timer.stop()
+	if OnlineMusicService.normalize_query(value).length() < 2:
+		OnlineMusicService.clear_results()
+		_show_library_content()
+		return
+	_show_online_state("Buscant…")
+	search_debounce_timer.start()
+
+func _on_search_submitted(_value: String) -> void:
+	search_debounce_timer.stop()
+	_perform_search()
+
+func _perform_search() -> void:
+	var query := search_bar.text.strip_edges()
+	if OnlineMusicService.normalize_query(query).length() >= 2:
+		OnlineMusicService.search(query, 20)
+
+func _on_online_search_started(query: String) -> void:
+	if query == OnlineMusicService.normalize_query(search_bar.text):
+		_show_online_state("Buscant…")
+
+func _on_online_search_completed(query: String, results: Array[OnlineTrack]) -> void:
+	if query != OnlineMusicService.normalize_query(search_bar.text):
+		return
+	_clear_online_results()
+	if results.is_empty():
+		_show_online_state("No hem trobat resultats.")
+		return
+	online_status_label.hide()
+	online_results.show()
+	for track: OnlineTrack in results:
+		var card: OnlineSongCard = load("res://scenes/components/OnlineSongCard.tscn").instantiate()
+		online_results_container.add_child(card)
+		card.setup(track)
+		card.track_pressed.connect(_on_online_track_pressed)
+	await get_tree().process_frame
+	_request_visible_covers()
+
+func _on_online_search_failed(query: String, error_code: String) -> void:
+	if query != OnlineMusicService.normalize_query(search_bar.text):
+		return
+	var message := "No s’ha pogut completar la cerca."
+	if error_code == "offline":
+		message = "Sense connexió."
+	_show_online_state(message)
+
+func _show_online_state(message: String) -> void:
+	_clear_online_results()
+	online_results.show()
+	online_status_label.text = message
+	online_status_label.show()
+	_set_library_sections_visible(false)
+
+func _show_library_content() -> void:
+	online_results.hide()
+	_set_library_sections_visible(true)
+
+func _set_library_sections_visible(value: bool) -> void:
+	for node: Control in [get_meta("library_actions"), get_meta("recent_title"), recent_songs_container, get_meta("builtin_title"), builtin_songs_container, refresh_library_button, selected_song_info_label, back_to_home_button]:
+		node.visible = value
+
+func _clear_online_results() -> void:
+	for child: Node in online_results_container.get_children():
+		child.queue_free()
+
+func _request_visible_covers() -> void:
+	var scroll: ScrollContainer = get_node("ContentScroll")
+	var viewport_rect := scroll.get_global_rect()
+	var requested := 0
+	for child: OnlineSongCard in online_results_container.get_children():
+		if child.get_global_rect().intersects(viewport_rect):
+			child.request_cover_if_needed()
+			requested += 1
+			if requested >= 4:
+				break
+
+func _on_library_scrolled(_value: float) -> void:
+	if online_results.visible:
+		_request_visible_covers.call_deferred()
+
+func _on_online_track_pressed(track: OnlineTrack) -> void:
+	GameState.selected_song_source = "online"
+	GameState.selected_online_track = OnlineTrack.from_dictionary(track.to_dictionary())
+	online_track_detail.show_track(GameState.selected_online_track)

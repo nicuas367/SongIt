@@ -19,6 +19,7 @@ config/icon="res://assets/images/logo_song_it.png"
 
 GameState="*res://autoload/GameState.gd"
 SaveManager="*res://autoload/SaveManager.gd"
+OnlineMusicService="*res://scripts/music/OnlineMusicService.gd"
 
 [display]
 

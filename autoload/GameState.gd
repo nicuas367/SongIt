@@ -9,6 +9,8 @@ var accuracy: float = 0.0
 var song_title: String = "Test Song"
 var difficulty: String = "Normal"
 var selected_song_path: String = "res://assets/audio/songs/test_song.ogg"
+var selected_song_source: String = "builtin"
+var selected_online_track: OnlineTrack = null
 var songers_earned: int = 0
 var xp_earned: int = 0
 var rank: String = "D"
@@ -49,6 +51,8 @@ func reset_runtime_state() -> void:
 	song_title = ""
 	difficulty = ""
 	selected_song_path = ""
+	selected_song_source = ""
+	selected_online_track = null
 	is_tutorial_mode = false
 	tutorial_step = 0
 

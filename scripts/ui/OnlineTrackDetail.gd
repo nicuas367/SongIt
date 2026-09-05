@@ -1,0 +1,56 @@
+class_name OnlineTrackDetail
+extends Control
+
+signal closed
+@onready var cover: TextureRect = $Backdrop/Center/Panel/Content/Cover
+@onready var title_label: Label = $Backdrop/Center/Panel/Content/TitleLabel
+@onready var artist_label: Label = $Backdrop/Center/Panel/Content/ArtistLabel
+@onready var album_label: Label = $Backdrop/Center/Panel/Content/AlbumLabel
+@onready var duration_label: Label = $Backdrop/Center/Panel/Content/DurationLabel
+@onready var close_button: Button = $Backdrop/Center/Panel/Content/CloseButton
+var track: OnlineTrack
+
+func _ready() -> void:
+	$Backdrop/Center/Panel.theme = SongItTheme.get_theme()
+	$Backdrop/Center/Panel.add_theme_stylebox_override("panel", SongItTheme.box(SongItTheme.PANEL, 22, SongItTheme.PURPLE_LIGHT))
+	for label: Label in [title_label, artist_label, album_label, duration_label]:
+		SongItTheme.label(label, 28, SongItTheme.SECONDARY, true)
+	SongItTheme.label(title_label, 42, SongItTheme.WHITE, true)
+	SongItTheme.label(artist_label, 32, SongItTheme.PURPLE_LIGHT, true)
+	SongItTheme.label($Backdrop/Center/Panel/Content/BadgeLabel, 23, SongItTheme.PURPLE_LIGHT, true)
+	SongItTheme.label($Backdrop/Center/Panel/Content/InfoLabel, 25, SongItTheme.SECONDARY, true)
+	SongItTheme.button($Backdrop/Center/Panel/Content/PrepareButton, false, 96)
+	SongItTheme.button(close_button, false, 96)
+	close_button.pressed.connect(hide_detail)
+	OnlineMusicService.cover_cache.cover_ready.connect(_on_cover_ready)
+
+func show_track(value: OnlineTrack) -> void:
+	track = value
+	title_label.text = track.title
+	artist_label.text = track.get_display_artist()
+	album_label.text = track.album if not track.album.is_empty() else "Àlbum no disponible"
+	duration_label.text = _duration(track.duration_seconds) if track.duration_seconds > 0.0 else "Durada no disponible"
+	cover.texture = load("res://assets/images/nav/musica.png")
+	SongItTheme.tint_icon(cover, SongItTheme.PURPLE_LIGHT)
+	show()
+	move_to_front()
+	var path := OnlineMusicService.request_cover(track.cover_url)
+	if not path.is_empty():
+		_set_cover(path)
+
+func hide_detail() -> void:
+	hide()
+	closed.emit()
+
+func _on_cover_ready(url: String, path: String) -> void:
+	if track != null and url == track.cover_url and not path.is_empty():
+		_set_cover(path)
+
+func _set_cover(path: String) -> void:
+	var image := Image.load_from_file(path)
+	if image != null and not image.is_empty():
+		cover.texture = ImageTexture.create_from_image(image)
+		cover.material = null
+
+func _duration(seconds: float) -> String:
+	return "%d:%02d" % [int(seconds) / 60, int(seconds) % 60]
