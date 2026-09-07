@@ -31,10 +31,13 @@ For developers:
 ## Features
 
 - Vertical rhythm gameplay built in Godot 4.
-- Tap notes, Hold notes, and Double notes.
+- Tap, Hold, Double, and Drag notes with difficulty-aware musical patterns.
+- Music Analysis v2 for beat, accent, section, and energy-aware note generation.
 - Local MP3/WAV/OGG import.
 - Built-in song detection from `res://assets/audio/songs/`.
 - Recent songs list with cover placeholders.
+- Smart Search v4 with a provider-based online music architecture.
+- YouTube and YouTube Music discovery with experimental online audio resolution.
 - Difficulty select, pause, results, records, XP, Songers, profile, settings, shop placeholder, and local friends/challenges.
 - Rhythm calibration with audio offset.
 
@@ -62,7 +65,7 @@ Manual import from the Music screen is still available for local files.
 
 ## Project Status
 
-This is a prototype. Windows and Android builds may show unsigned-app or unknown-source warnings.
+This is a current prototype for Windows and Android. Local songs and imports are playable; online discovery and audio resolution are experimental, and the full online playable-song pipeline is still in development. Builds may show unsigned-app or unknown-source warnings.
 
 ## Legal Music Note
 
