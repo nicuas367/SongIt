@@ -56,6 +56,7 @@ var is_paused: bool = false
 var analysis_job: MusicAnalysisJob = null
 var is_preparing: bool = false
 var preparation_frame_shown: bool = false
+var is_counting_down: bool = false
 
 func _ready() -> void:
 	set_process_input(true)
@@ -69,6 +70,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if is_preparing:
+		if is_counting_down:
+			return
 		if not preparation_frame_shown:
 			preparation_frame_shown = true
 			return
@@ -78,10 +81,8 @@ func _process(delta: float) -> void:
 		if analysis_job.step():
 			_generate_song_map(analysis_job.result)
 			analysis_job = null
-			is_preparing = false
-			pause_button.disabled = false
-			_show_feedback("Ready")
-			_start_game()
+			is_counting_down = true
+			_begin_countdown()
 		return
 	if is_paused or not is_playing or is_game_over:
 		return
@@ -101,6 +102,7 @@ func _process(delta: float) -> void:
 			progress_bar.value = clampf(fallback_song_time / song_length, 0.0, 1.0)
 	_spawn_due_notes()
 	_update_active_notes()
+	pause_button.disabled = _has_active_action()
 	if not has_audio and fallback_song_time >= 46.0:
 		_finish_song()
 
@@ -115,6 +117,8 @@ func _input(event: InputEvent) -> void:
 				_pause_game()
 			get_viewport().set_input_as_handled()
 			return
+	if _is_pointer_event_over_ui(event):
+		return
 	if is_paused or not is_playing:
 		return
 	if event is InputEventScreenDrag:
@@ -143,7 +147,8 @@ func _input(event: InputEvent) -> void:
 		if active_drag_note != null and is_instance_valid(active_drag_note):
 			return
 		if active_double_note != null and is_instance_valid(active_double_note):
-			active_double_note.judge_press()
+			if active_double_note.global_position.distance_to(press_position) <= active_double_note.hit_radius:
+				active_double_note.judge_press()
 			return
 		if active_hold_note != null and is_instance_valid(active_hold_note):
 			return
@@ -160,6 +165,8 @@ func _try_press_note_at_position(press_position: Vector2, pointer_id: int) -> vo
 	var best_distance: float = 999999.0
 	for note: RhythmNote in active_notes:
 		if not is_instance_valid(note) or note.is_queued_for_deletion():
+			continue
+		if absf(song_time - note.target_time) > note.good_window:
 			continue
 		var distance: float = note.global_position.distance_to(press_position)
 		if distance <= note.hit_radius and distance < best_distance:
@@ -239,6 +246,7 @@ func _prepare_game() -> void:
 	_apply_difficulty_settings()
 	_update_ui()
 	is_preparing = true
+	is_counting_down = false
 	preparation_frame_shown = false
 	pause_button.disabled = true
 	feedback_label.text = "Analitzant cançó…"
@@ -315,6 +323,18 @@ func _start_game() -> void:
 	if has_audio:
 		audio_player.play()
 
+func _begin_countdown() -> void:
+	pause_button.disabled = true
+	_show_feedback("Preparat")
+	await get_tree().create_timer(0.55).timeout
+	if is_game_over or not is_inside_tree():
+		return
+	is_counting_down = false
+	is_preparing = false
+	pause_button.disabled = false
+	_show_feedback("Go")
+	_start_game()
+
 func _apply_difficulty_settings() -> void:
 	match GameState.difficulty:
 		"Practice", "Pràctica", "Fàcil":
@@ -359,6 +379,7 @@ func _spawn_note(note_data: NoteData) -> void:
 		drag_end_position,
 		note_data.drag_duration
 	)
+	_apply_note_input_settings(note)
 	if note_data.note_type == "drag":
 		note.drag_tolerance = _get_drag_tolerance(viewport_size)
 	notes_layer.add_child(note)
@@ -441,6 +462,34 @@ func _get_drag_tolerance(viewport_size: Vector2) -> float:
 			return maxf(base_tolerance - 5.0, 65.0)
 		_:
 			return base_tolerance
+
+func _apply_note_input_settings(note: RhythmNote) -> void:
+	match GameState.difficulty:
+		"Practice", "Pràctica":
+			note.perfect_window = 0.13
+			note.good_window = 0.28
+			note.double_tap_window = 0.38
+			note.hit_radius = 118.0
+		"Fàcil":
+			note.perfect_window = 0.11
+			note.good_window = 0.24
+			note.double_tap_window = 0.34
+			note.hit_radius = 112.0
+		"Difícil":
+			note.perfect_window = 0.085
+			note.good_window = 0.19
+			note.double_tap_window = 0.29
+			note.hit_radius = 100.0
+		"Expert":
+			note.perfect_window = 0.075
+			note.good_window = 0.17
+			note.double_tap_window = 0.26
+			note.hit_radius = 96.0
+		_:
+			note.perfect_window = 0.095
+			note.good_window = 0.21
+			note.double_tap_window = 0.32
+			note.hit_radius = 106.0
 
 func _register_success(base_score: int, label: String) -> void:
 	combo += 1
@@ -555,8 +604,10 @@ func _save_results() -> void:
 	else:
 		GameState.accuracy = 0.0
 
-func _pause_game() -> void:
+func _pause_game(force: bool = false) -> void:
 	if is_game_over:
+		return
+	if not force and _has_active_action():
 		return
 	is_paused = true
 	is_playing = false
@@ -628,3 +679,25 @@ func _cancel_active_drag() -> void:
 		active_drag_note.queue_free()
 	active_drag_note = null
 	active_drag_pointer_id = -1
+
+func _has_active_action() -> bool:
+	return (active_hold_note != null and is_instance_valid(active_hold_note)) \
+		or (active_double_note != null and is_instance_valid(active_double_note)) \
+		or (active_drag_note != null and is_instance_valid(active_drag_note))
+
+func _is_pointer_event_over_ui(event: InputEvent) -> bool:
+	if pause_overlay.visible:
+		return event is InputEventScreenTouch or event is InputEventScreenDrag \
+			or event is InputEventMouseButton or event is InputEventMouseMotion
+	var pointer_position := Vector2(-1.0, -1.0)
+	if event is InputEventScreenTouch:
+		pointer_position = event.position
+	elif event is InputEventMouseButton:
+		pointer_position = event.position
+	if pointer_position.x < 0.0:
+		return false
+	return pause_button.visible and pause_button.get_global_rect().has_point(pointer_position)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_playing and not is_paused:
+		_pause_game(true)

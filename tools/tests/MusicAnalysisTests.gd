@@ -222,6 +222,57 @@ func test_gameplay() -> void:
 	check(gameplay.perfect_count == 4, "Note scoring regression")
 	gameplay._save_results()
 	check(GameState.accuracy == 100.0 and GameState.max_combo == 4, "Results regression")
+	var early_note: RhythmNote = load("res://scenes/gameplay/RhythmNote.tscn").instantiate()
+	early_note.setup(5.0, Vector2(300, 600), 1.2)
+	gameplay.notes_layer.add_child(early_note)
+	gameplay.active_notes.append(early_note)
+	early_note.update_note(4.0)
+	gameplay.song_time = 4.0
+	gameplay._try_press_note_at_position(Vector2(300, 600), 0)
+	check(not early_note.was_judged, "Early visible note was unfairly judged")
+	gameplay.active_notes.erase(early_note)
+	early_note.queue_free()
+	var double_note: RhythmNote = load("res://scenes/gameplay/RhythmNote.tscn").instantiate()
+	double_note.setup(2.0, Vector2(300, 600), 1.0, Color.WHITE, "double")
+	gameplay.notes_layer.add_child(double_note)
+	gameplay.active_notes.append(double_note)
+	double_note.update_note(2.0)
+	gameplay.song_time = 2.0
+	gameplay.is_playing = true
+	gameplay._try_press_note_at_position(Vector2(300, 600), 1)
+	var far_touch := InputEventScreenTouch.new()
+	far_touch.index = 1
+	far_touch.position = Vector2(800, 1200)
+	far_touch.pressed = true
+	gameplay._input(far_touch)
+	check(double_note.double_tap_count == 1 and not double_note.was_judged, "Far Double tap was accepted")
+	var near_touch := InputEventScreenTouch.new()
+	near_touch.index = 1
+	near_touch.position = Vector2(300, 600)
+	near_touch.pressed = true
+	gameplay._input(near_touch)
+	check(double_note.was_judged, "Valid Double second tap rejected")
+	gameplay.active_notes.erase(double_note)
+	var ui_note: RhythmNote = load("res://scenes/gameplay/RhythmNote.tscn").instantiate()
+	var pause_center: Vector2 = gameplay.pause_button.get_global_rect().get_center()
+	ui_note.setup(3.0, pause_center, 1.0)
+	gameplay.notes_layer.add_child(ui_note)
+	gameplay.active_notes.append(ui_note)
+	ui_note.update_note(3.0)
+	gameplay.song_time = 3.0
+	var pause_touch := InputEventScreenTouch.new()
+	pause_touch.position = pause_center
+	pause_touch.pressed = true
+	gameplay._input(pause_touch)
+	check(not ui_note.was_judged, "Pause button touch reached gameplay")
+	gameplay.active_notes.erase(ui_note)
+	ui_note.queue_free()
+	GameState.difficulty = "Fàcil"
+	var easy_note: RhythmNote = load("res://scenes/gameplay/RhythmNote.tscn").instantiate()
+	gameplay._apply_note_input_settings(easy_note)
+	check(easy_note.good_window == 0.24 and easy_note.hit_radius == 112.0, "Easy input leniency")
+	easy_note.free()
+	gameplay.is_playing = false
 	gameplay.queue_free()
 	await get_tree().process_frame
 	var tutorial: Control = load("res://scenes/screens/Tutorial.tscn").instantiate()
