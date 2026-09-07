@@ -37,7 +37,12 @@ func setup(value: OnlineTrack) -> void:
 	badge.size_flags_horizontal = Control.SIZE_SHRINK_END
 	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	badge.autowrap_mode = TextServer.AUTOWRAP_OFF
-	row.add_child(badge)
+	var source := HBoxContainer.new()
+	source.add_theme_constant_override("separation", 7)
+	source.size_flags_horizontal = Control.SIZE_SHRINK_END
+	source.add_child(SongItTheme.icon_view("music/online.svg", 25, SongItTheme.PURPLE_LIGHT))
+	source.add_child(badge)
+	row.add_child(source)
 	row.minimum_size_changed.connect(func(): custom_minimum_size.y = maxf(146, row.get_combined_minimum_size().y + 28))
 	pressed.connect(func(): track_pressed.emit(track))
 	OnlineMusicService.cover_cache.cover_ready.connect(_on_cover_ready)

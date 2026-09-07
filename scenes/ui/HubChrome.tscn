@@ -1,10 +1,10 @@
 [gd_scene load_steps=13 format=3]
 
-[ext_resource type="Texture2D" path="res://assets/images/nav/tienda.png" id="1"]
-[ext_resource type="Texture2D" path="res://assets/images/nav/musica.png" id="2"]
-[ext_resource type="Texture2D" path="res://assets/images/nav/inicio.png" id="3"]
-[ext_resource type="Texture2D" path="res://assets/images/nav/social.png" id="4"]
-[ext_resource type="Texture2D" path="res://assets/images/nav/perfil.png" id="5"]
+[ext_resource type="Texture2D" path="res://assets/icons/navigation/shop.svg" id="1"]
+[ext_resource type="Texture2D" path="res://assets/icons/navigation/music.svg" id="2"]
+[ext_resource type="Texture2D" path="res://assets/icons/navigation/home.svg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/icons/navigation/friends.svg" id="4"]
+[ext_resource type="Texture2D" path="res://assets/icons/navigation/profile.svg" id="5"]
 [ext_resource type="Script" path="res://scripts/ui/BottomNavStyle.gd" id="6_nav"]
 
 [sub_resource type="StyleBoxFlat" id="PanelDark"]
@@ -111,7 +111,7 @@ theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 34
 theme_override_styles/normal = SubResource("SettingsStyle")
 theme_override_styles/hover = SubResource("NavHover")
-text = "☰"
+text = ""
 
 [node name="BottomNav" type="PanelContainer" parent="."]
 script = ExtResource("6_nav")

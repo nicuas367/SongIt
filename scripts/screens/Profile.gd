@@ -40,6 +40,7 @@ func _ready() -> void:
 	_configure_reset_confirmation()
 	_refresh_profile()
 	_highlight_nav_button(profile_nav_button)
+	CoreScreens.profile(self)
 
 func _refresh_profile() -> void:
 	var profile: PlayerProfile = SaveManager.profile
@@ -62,7 +63,7 @@ func _refresh_profile() -> void:
 
 func _highlight_nav_button(button: Button) -> void:
 	var active_style: StyleBoxFlat = StyleBoxFlat.new()
-	active_style.bg_color = Color("#7A35FF")
+	active_style.bg_color = SongItTheme.PURPLE
 	active_style.corner_radius_top_left = 18
 	active_style.corner_radius_top_right = 18
 	active_style.corner_radius_bottom_right = 18
@@ -96,7 +97,7 @@ func _on_reset_confirmed() -> void:
 
 func _configure_reset_confirmation() -> void:
 	var destructive_style: StyleBoxFlat = StyleBoxFlat.new()
-	destructive_style.bg_color = Color("#A62B2B")
+	destructive_style.bg_color = SongItTheme.MISS.darkened(0.35)
 	destructive_style.corner_radius_top_left = 12
 	destructive_style.corner_radius_top_right = 12
 	destructive_style.corner_radius_bottom_right = 12
@@ -105,7 +106,7 @@ func _configure_reset_confirmation() -> void:
 	confirm_button.add_theme_stylebox_override("normal", destructive_style)
 	confirm_button.add_theme_stylebox_override("hover", destructive_style)
 	confirm_button.add_theme_stylebox_override("pressed", destructive_style)
-	confirm_button.add_theme_color_override("font_color", Color.WHITE)
+	confirm_button.add_theme_color_override("font_color", SongItTheme.WHITE)
 
 func _on_settings_pressed() -> void:
 	settings_requested.emit()

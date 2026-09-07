@@ -15,6 +15,8 @@ const MUTED = Color("#6F7487")
 const PERFECT = Color("#FFD447")
 const GOOD = Color("#59D98E")
 const MISS = Color("#FF5A7A")
+const ICON_ROOT = "res://assets/icons/"
+const BRAND_MARK = "res://assets/brand/song_it_mark.svg"
 # Logical sizes in the existing 1080-wide canvas, not physical device pixels.
 const DISPLAY = 88
 const H1 = 64
@@ -24,6 +26,32 @@ const SMALL = 26
 static var _theme: Theme
 static var _icon_shader: Shader
 static var _cover_shader: Shader
+
+static func icon_texture(path: String) -> Texture2D:
+	var full_path: String = path if path.begins_with("res://") else ICON_ROOT + path
+	return load(full_path) as Texture2D if ResourceLoader.exists(full_path, "Texture2D") else null
+
+static func icon_view(path: String, side: float = 48.0, color: Color = WHITE) -> TextureRect:
+	var node := TextureRect.new()
+	node.texture = icon_texture(path)
+	node.custom_minimum_size = Vector2(side, side)
+	node.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	node.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	node.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tint_icon(node, color)
+	return node
+
+static func button_icon(node: Button, path: String, width: int = 34, icon_only: bool = false) -> void:
+	node.icon = icon_texture(path)
+	node.expand_icon = true
+	node.add_theme_constant_override("icon_max_width", width)
+	node.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if icon_only else HORIZONTAL_ALIGNMENT_LEFT
+	for state: String in ["normal", "hover", "pressed", "focus"]:
+		node.add_theme_color_override("icon_" + state + "_color", WHITE)
+	node.add_theme_color_override("icon_disabled_color", MUTED)
+	if icon_only:
+		node.text = ""
 
 static func tint_icon(node: TextureRect, color: Color = PURPLE_LIGHT) -> void:
 	if _icon_shader == null:
@@ -132,7 +160,7 @@ static func cover(path: String = "", side: float = 112.0) -> TextureRect:
 		var image = Image.load_from_file(path)
 		if image != null:
 			texture = ImageTexture.create_from_image(image)
-	node.texture = texture if texture != null else load("res://assets/images/nav/musica.png")
+	node.texture = texture if texture != null else icon_texture("music/song.svg")
 	if texture == null:
 		tint_icon(node)
 	else:
@@ -180,10 +208,8 @@ static func song_button(data: Dictionary, callback: Callable) -> Button:
 	badge.autowrap_mode = TextServer.AUTOWRAP_OFF
 	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(badge)
-	var arrow = text("›", 40, SECONDARY)
-	arrow.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var arrow := icon_view("system/chevron_right.svg", 34, SECONDARY)
 	arrow.size_flags_horizontal = Control.SIZE_SHRINK_END
-	arrow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(arrow)
 	# Long filenames wrap and grow the row instead of disappearing behind an ellipsis.
 	row.minimum_size_changed.connect(func(): node.custom_minimum_size.y = maxf(136, row.get_combined_minimum_size().y + 28))

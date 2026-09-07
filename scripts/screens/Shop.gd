@@ -27,6 +27,7 @@ func _ready() -> void:
 	settings_button.pressed.connect(_on_settings_pressed)
 	_refresh_top_bar()
 	_highlight_nav_button(shop_nav_button)
+	CoreScreens.shop(self)
 
 func _refresh_top_bar() -> void:
 	if SaveManager.profile == null:
@@ -41,7 +42,7 @@ func _refresh_top_bar() -> void:
 
 func _highlight_nav_button(button: Button) -> void:
 	var active_style: StyleBoxFlat = StyleBoxFlat.new()
-	active_style.bg_color = Color("#7A35FF")
+	active_style.bg_color = SongItTheme.PURPLE
 	active_style.corner_radius_top_left = 18
 	active_style.corner_radius_top_right = 18
 	active_style.corner_radius_bottom_right = 18

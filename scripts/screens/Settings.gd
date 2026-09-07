@@ -71,6 +71,7 @@ func _ready() -> void:
 	_setup_calibration_tick()
 	_refresh_top_bar()
 	_refresh_offset_label()
+	CoreScreens.settings(self)
 	_highlight_settings_button()
 
 func _input(event: InputEvent) -> void:
@@ -183,7 +184,7 @@ func _pulse_calibration_circle() -> void:
 	if calibration_tween != null and calibration_tween.is_valid():
 		calibration_tween.kill()
 	calibration_circle.scale = Vector2.ONE
-	calibration_circle.modulate = Color("#7A35FF")
+	calibration_circle.modulate = SongItTheme.PURPLE
 	calibration_tween = create_tween()
 	calibration_tween.tween_property(calibration_circle, "scale", Vector2.ONE * 1.35, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	calibration_tween.tween_property(calibration_circle, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
@@ -231,12 +232,12 @@ func _refresh_top_bar() -> void:
 
 func _highlight_settings_button() -> void:
 	var active_style: StyleBoxFlat = StyleBoxFlat.new()
-	active_style.bg_color = Color("#7A35FF")
+	active_style.bg_color = SongItTheme.PURPLE
 	active_style.border_width_left = 2
 	active_style.border_width_top = 2
 	active_style.border_width_right = 2
 	active_style.border_width_bottom = 2
-	active_style.border_color = Color("#9B6CFF")
+	active_style.border_color = SongItTheme.PURPLE_LIGHT
 	active_style.corner_radius_top_left = 20
 	active_style.corner_radius_top_right = 20
 	active_style.corner_radius_bottom_right = 20

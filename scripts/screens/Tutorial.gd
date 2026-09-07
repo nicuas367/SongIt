@@ -18,7 +18,7 @@ signal home_requested
 @onready var exit_confirmation_dialog: ConfirmationDialog = $ExitConfirmationDialog
 
 const RHYTHM_NOTE_SCENE: PackedScene = preload("res://scenes/gameplay/RhythmNote.tscn")
-const NOTE_COLOR: Color = Color("#7A35FF")
+const NOTE_COLOR: Color = SongItTheme.PURPLE
 const NOTE_APPROACH_TIME: float = 1.2
 const HOLD_DURATION: float = 1.1
 const DRAG_DURATION: float = 0.75
@@ -38,6 +38,7 @@ func _ready() -> void:
 	exit_confirmation_dialog.confirmed.connect(_exit_without_completing)
 	GameState.is_tutorial_mode = true
 	_show_step(0)
+	CoreScreens.tutorial(self)
 
 func _process(delta: float) -> void:
 	if active_note == null or not is_instance_valid(active_note) or active_note.is_queued_for_deletion():

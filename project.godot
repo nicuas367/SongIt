@@ -10,10 +10,10 @@ config_version=5
 
 [application]
 
-config/name="Song it - Prototype 01 Rebuilt"
+config/name="Song it"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.7")
-config/icon="res://assets/images/logo_song_it.png"
+config/icon="res://assets/brand/song_it_mark.svg"
 
 [autoload]
 

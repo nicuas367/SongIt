@@ -72,13 +72,18 @@ static func chrome(screen: Control, root: Node, active: String) -> void:
 			progress.value = SaveManager.profile.get_current_level_progress())
 	var currency: HBoxContainer = row.get_node("SongersBox")
 	currency.custom_minimum_size.x = 260
+	if not currency.has_node("CurrencyIcon"):
+		var currency_icon := SongItTheme.icon_view("system/coin.svg", 34, SongItTheme.PURPLE_LIGHT)
+		currency_icon.name = "CurrencyIcon"
+		currency.add_child(currency_icon)
+		currency.move_child(currency_icon, 0)
 	SongItTheme.label(currency.get_node("SongersLabel"), 28, SongItTheme.PURPLE_LIGHT)
 	currency.get_node("SongersLabel").autowrap_mode = TextServer.AUTOWRAP_OFF
 	var settings: Button = row.get_node("SettingsButton")
 	SongItTheme.button(settings, false, 92)
 	settings.custom_minimum_size.x = 92
 	settings.size_flags_horizontal = Control.SIZE_SHRINK_END
-	settings.text = "⚙"
+	SongItTheme.button_icon(settings, "system/settings.svg", 38, true)
 	settings.tooltip_text = "Ajustos"
 	nav.offset_top = -150
 	var safe_layout = func():
@@ -107,7 +112,7 @@ static func home(screen: Control) -> void:
 	var brand = HBoxContainer.new()
 	content.add_child(brand)
 	content.move_child(brand, 0)
-	var logo = SongItTheme.cover("res://assets/images/logo_song_it.png", 116)
+	var logo = SongItTheme.cover(SongItTheme.BRAND_MARK, 116)
 	brand.add_child(logo)
 	title.reparent(brand)
 	SongItTheme.label(title, SongItTheme.DISPLAY)
@@ -117,6 +122,7 @@ static func home(screen: Control) -> void:
 	play.reparent(content)
 	content.move_child(play, 2)
 	SongItTheme.button(play, true, 132)
+	SongItTheme.button_icon(play, "system/play.svg", 42)
 	play.text = "JUGAR"
 	play.add_theme_font_size_override("font_size", 40)
 	current.custom_minimum_size = Vector2(0, 200)
@@ -136,6 +142,8 @@ static func home(screen: Control) -> void:
 	practice.reparent(actions)
 	SongItTheme.button(library)
 	SongItTheme.button(practice)
+	SongItTheme.button_icon(library, "navigation/music.svg", 34)
+	SongItTheme.button_icon(practice, "system/tutorial.svg", 34)
 	content.move_child(actions, 4)
 	chest.custom_minimum_size = Vector2.ZERO
 	chest.add_theme_stylebox_override("panel", SongItTheme.box(Color.TRANSPARENT, 0, Color.TRANSPARENT, 0))
@@ -145,7 +153,9 @@ static func home(screen: Control) -> void:
 			SongItTheme.label(node, 26, SongItTheme.SECONDARY)
 	SongItTheme.label(chest_box.get_node("ChestTitleLabel"), 34)
 	SongItTheme.button(screen.open_chest_button, false, 96)
+	SongItTheme.button_icon(screen.open_chest_button, "system/chest.svg", 32)
 	screen.chest_icon.custom_minimum_size = Vector2(104, 104)
+	screen.chest_icon.texture = SongItTheme.icon_texture("system/chest.svg")
 	SongItTheme.tint_icon(screen.chest_icon, SongItTheme.SECONDARY)
 	content.move_child(chest, 5)
 
@@ -166,7 +176,10 @@ static func library(screen: Control) -> void:
 	screen.test_song_button.reparent(actions)
 	SongItTheme.button(screen.import_song_button, true)
 	SongItTheme.button(screen.test_song_button)
+	SongItTheme.button_icon(screen.import_song_button, "system/import.svg", 34)
+	SongItTheme.button_icon(screen.test_song_button, "system/play.svg", 34)
 	screen.search_bar.theme = SongItTheme.get_theme()
+	screen.search_bar.right_icon = SongItTheme.icon_texture("system/search.svg")
 	screen.search_bar.add_theme_font_size_override("font_size", 30)
 	screen.search_bar.add_theme_stylebox_override("normal", SongItTheme.box(SongItTheme.PANEL, 20, SongItTheme.BORDER, 24))
 	screen.search_bar.add_theme_stylebox_override("focus", SongItTheme.box(SongItTheme.PANEL_LIGHT, 20, SongItTheme.PURPLE_LIGHT, 24))
@@ -191,6 +204,8 @@ static func library(screen: Control) -> void:
 		panel.queue_free()
 	SongItTheme.button(screen.refresh_library_button)
 	SongItTheme.button(screen.back_to_home_button)
+	SongItTheme.button_icon(screen.refresh_library_button, "system/refresh.svg", 32)
+	SongItTheme.button_icon(screen.back_to_home_button, "system/back.svg", 32)
 	SongItTheme.label(screen.selected_song_info_label, 26, SongItTheme.SECONDARY)
 	SongItTheme.label(screen.online_results.get_node("OnlineResultsTitleLabel"), SongItTheme.H2)
 	SongItTheme.label(screen.online_results.get_node("RelatedResultsTitleLabel"), SongItTheme.H2, SongItTheme.SECONDARY)
@@ -233,21 +248,22 @@ static func difficulty(screen: Control) -> void:
 		row.add_child(words)
 		words.add_child(SongItTheme.text(caption, 36))
 		words.add_child(SongItTheme.text(descriptions[index], 26, SongItTheme.SECONDARY))
-		var marker = SongItTheme.text("", 32, SongItTheme.PURPLE_LIGHT)
+		var marker := SongItTheme.icon_view("system/circle.svg", 40, SongItTheme.MUTED)
 		marker.name = "SelectionMarker"
 		marker.custom_minimum_size.x = 64
 		marker.size_flags_horizontal = Control.SIZE_SHRINK_END
-		marker.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(marker)
 		node.set_meta("selection_marker", marker)
 	var play = Button.new()
 	play.name = "PlayButton"
 	play.text = "Jugar"
 	SongItTheme.button(play, true, 124)
+	SongItTheme.button_icon(play, "system/play.svg", 38)
 	content.add_child(play)
 	play.pressed.connect(screen._on_play_pressed)
 	content.move_child(play, content.get_child_count() - 2)
 	SongItTheme.button(screen.back_button)
+	SongItTheme.button_icon(screen.back_button, "system/back.svg", 34)
 	update_difficulty(screen)
 
 static func update_difficulty(screen: Control) -> void:
@@ -256,7 +272,9 @@ static func update_difficulty(screen: Control) -> void:
 	for index: int in range(buttons.size()):
 		var selected: bool = screen.selected_difficulty == values[index]
 		buttons[index].add_theme_stylebox_override("normal", SongItTheme.box(SongItTheme.PANEL_LIGHT if selected else SongItTheme.PANEL, 22, SongItTheme.PURPLE if selected else SongItTheme.BORDER))
-		buttons[index].get_meta("selection_marker").text = "✓" if selected else "○"
+		var marker: TextureRect = buttons[index].get_meta("selection_marker")
+		marker.texture = SongItTheme.icon_texture("system/check.svg" if selected else "system/circle.svg")
+		SongItTheme.tint_icon(marker, SongItTheme.PURPLE_LIGHT if selected else SongItTheme.MUTED)
 
 static func results(screen: Control) -> void:
 	base(screen)
@@ -286,19 +304,30 @@ static func results(screen: Control) -> void:
 	var stats = HBoxContainer.new()
 	content.add_child(stats)
 	content.move_child(stats, 4)
-	for item: Label in [screen.score_label, screen.accuracy_label, screen.combo_label]:
+	var stat_icons: Array[String] = ["results/score.svg", "results/accuracy.svg", "results/combo.svg"]
+	var stat_labels: Array[Label] = [screen.score_label, screen.accuracy_label, screen.combo_label]
+	for index: int in range(stat_labels.size()):
+		var item: Label = stat_labels[index]
 		var panel = PanelContainer.new()
 		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		panel.add_theme_stylebox_override("panel", SongItTheme.box())
 		stats.add_child(panel)
-		item.reparent(panel)
+		var stat_box := VBoxContainer.new()
+		stat_box.alignment = BoxContainer.ALIGNMENT_CENTER
+		panel.add_child(stat_box)
+		var stat_icon := SongItTheme.icon_view(stat_icons[index], 42, SongItTheme.PURPLE_LIGHT)
+		stat_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		stat_box.add_child(stat_icon)
+		item.reparent(stat_box)
 		SongItTheme.label(item, 34, SongItTheme.WHITE, true)
 		item.text = item.text.replace(": ", "\n")
 	SongItTheme.label(screen.rewards_label, 36, SongItTheme.PURPLE_LIGHT, true)
 	SongItTheme.button(screen.restart_button, true, 120)
 	screen.restart_button.text = "Tornar a jugar"
+	SongItTheme.button_icon(screen.restart_button, "system/restart.svg", 36)
 	SongItTheme.button(screen.main_menu_button)
 	screen.main_menu_button.text = "Inici"
+	SongItTheme.button_icon(screen.main_menu_button, "navigation/home.svg", 34)
 	var detail = GridContainer.new()
 	detail.columns = 2
 	detail.add_theme_constant_override("h_separation", 24)
@@ -310,9 +339,91 @@ static func results(screen: Control) -> void:
 		SongItTheme.label(item, 26, SongItTheme.SECONDARY)
 	if not screen.chest_won:
 		screen.chest_reward_label.hide()
+	screen.chest_reward_icon.texture = SongItTheme.icon_texture("system/chest.svg")
 	SongItTheme.tint_icon(screen.chest_reward_icon, SongItTheme.PURPLE_LIGHT)
 	content.move_child(screen.restart_button, content.get_child_count() - 1)
 	content.move_child(screen.main_menu_button, content.get_child_count() - 1)
+
+static func profile(screen: Control) -> void:
+	base(screen)
+	chrome(screen, screen.get_node("HubChrome"), "ProfileNavButton")
+	var content: VBoxContainer = screen.get_node("MainContent")
+	scroll_content(screen, content)
+	SongItTheme.label(content.get_node("TitleLabel"), SongItTheme.H1)
+	var avatar_panel: PanelContainer = content.get_node("AvatarPanel")
+	avatar_panel.add_theme_stylebox_override("panel", SongItTheme.box(SongItTheme.PANEL_LIGHT, 22, SongItTheme.PURPLE, 18))
+	var avatar_label: Label = avatar_panel.get_node("AvatarLabel")
+	avatar_label.text = "Song it"
+	SongItTheme.label(avatar_label, 34, SongItTheme.WHITE, true)
+	SongItTheme.label(screen.level_label_big, 46, SongItTheme.PURPLE_LIGHT, true)
+	var stat_labels: Array[Label] = [screen.total_songers_label, screen.total_xp_label, screen.games_played_label, screen.best_score_label, screen.best_combo_label, screen.best_accuracy_label, screen.song_records_count_label, screen.pending_chests_label, screen.opened_chests_label]
+	var stat_grid := GridContainer.new()
+	stat_grid.columns = 2
+	stat_grid.add_theme_constant_override("h_separation", 18)
+	stat_grid.add_theme_constant_override("v_separation", 18)
+	content.add_child(stat_grid)
+	content.move_child(stat_grid, 3)
+	for label_node: Label in stat_labels:
+		var panel := PanelContainer.new()
+		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		panel.add_theme_stylebox_override("panel", SongItTheme.box(SongItTheme.PANEL, 18, SongItTheme.BORDER, 20))
+		stat_grid.add_child(panel)
+		label_node.reparent(panel)
+		SongItTheme.label(label_node, 26, SongItTheme.SECONDARY)
+	SongItTheme.button(screen.reset_profile_button, false, 100)
+	SongItTheme.button_icon(screen.reset_profile_button, "profile/reset.svg", 32)
+
+static func settings(screen: Control) -> void:
+	base(screen)
+	chrome(screen, screen, "")
+	var content: VBoxContainer = screen.get_node("MainContent")
+	scroll_content(screen, content)
+	SongItTheme.label(content.get_node("TitleLabel"), SongItTheme.H1)
+	SongItTheme.label(content.get_node("InfoLabel"), 28, SongItTheme.SECONDARY)
+	for panel_path: String in ["AudioOffsetPanel", "CalibrationPanel"]:
+		var panel: PanelContainer = content.get_node(panel_path)
+		panel.add_theme_stylebox_override("panel", SongItTheme.box())
+		for child: Node in panel.find_children("*", "Label", true, false):
+			SongItTheme.label(child, 27, SongItTheme.SECONDARY)
+	for node: Button in [screen.minus_50_button, screen.minus_10_button, screen.reset_button, screen.plus_10_button, screen.plus_50_button]:
+		SongItTheme.button(node, false, 86)
+	SongItTheme.button(screen.start_calibration_button, true, 100)
+	SongItTheme.button_icon(screen.start_calibration_button, "system/play.svg", 30)
+	SongItTheme.button(screen.apply_calibration_button, false, 100)
+	SongItTheme.button_icon(screen.apply_calibration_button, "system/check.svg", 30)
+	SongItTheme.button(screen.repeat_tutorial_button, false, 100)
+	SongItTheme.button_icon(screen.repeat_tutorial_button, "system/tutorial.svg", 32)
+	SongItTheme.button_icon(screen.settings_button, "system/settings.svg", 38, true)
+
+static func shop(screen: Control) -> void:
+	base(screen)
+	chrome(screen, screen.get_node("HubChrome"), "ShopNavButton")
+	var content: VBoxContainer = screen.get_node("MainContent")
+	scroll_content(screen, content)
+	var mark := SongItTheme.icon_view("navigation/shop.svg", 112, SongItTheme.PURPLE_LIGHT)
+	mark.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	content.add_child(mark)
+	content.move_child(mark, 0)
+	SongItTheme.label(content.get_node("TitleLabel"), SongItTheme.H1, SongItTheme.WHITE, true)
+	SongItTheme.label(content.get_node("ComingSoonLabel"), 42, SongItTheme.PURPLE_LIGHT, true)
+	SongItTheme.label(content.get_node("InfoLabel"), 30, SongItTheme.SECONDARY, true)
+	SongItTheme.label(content.get_node("OptionalSmallLabel"), 25, SongItTheme.MUTED, true)
+
+static func tutorial(screen: Control) -> void:
+	base(screen)
+	var header: VBoxContainer = screen.get_node("Header")
+	SongItTheme.label(header.get_node("TitleLabel"), 52, SongItTheme.WHITE, true)
+	SongItTheme.label(header.get_node("StepLabel"), 27, SongItTheme.PURPLE_LIGHT, true)
+	var panel: PanelContainer = screen.get_node("InstructionPanel")
+	panel.add_theme_stylebox_override("panel", SongItTheme.box())
+	for child: Node in panel.find_children("*", "Label", true, false):
+		SongItTheme.label(child, 29, SongItTheme.SECONDARY, true)
+	SongItTheme.button(screen.pause_demo_button, false, 82)
+	SongItTheme.button_icon(screen.pause_demo_button, "system/pause.svg", 30, true)
+	SongItTheme.button(screen.action_button, true, 112)
+	SongItTheme.button_icon(screen.action_button, "system/play.svg", 34)
+	SongItTheme.button(screen.skip_button, false, 92)
+	SongItTheme.button_icon(screen.skip_button, "system/chevron_right.svg", 30)
 
 static func gameplay(screen: Control) -> void:
 	# The playable area and all note coordinates remain entirely unchanged.
@@ -325,7 +436,7 @@ static func gameplay(screen: Control) -> void:
 	top.offset_bottom = 180
 	var pause: Button = screen.pause_button
 	SongItTheme.button(pause, false, 96)
-	pause.text = "Ⅱ"
+	SongItTheme.button_icon(pause, "system/pause.svg", 36, true)
 	pause.tooltip_text = "Pausa"
 	pause.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	pause.position = Vector2(48, 40)
@@ -378,5 +489,9 @@ static func gameplay(screen: Control) -> void:
 	for node: Node in panel.get_node("VBoxContainer").get_children():
 		if node is Button:
 			SongItTheme.button(node, node.name == "ResumeButton")
+			match node.name:
+				"ResumeButton": SongItTheme.button_icon(node, "system/resume.svg", 32)
+				"RestartButton": SongItTheme.button_icon(node, "system/restart.svg", 32)
+				"ExitToMenuButton": SongItTheme.button_icon(node, "system/back.svg", 32)
 		elif node is Label:
 			SongItTheme.label(node, 64, SongItTheme.WHITE, true)

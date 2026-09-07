@@ -25,6 +25,8 @@ func _ready() -> void:
 	SongItTheme.label($Backdrop/Center/Panel/Content/InfoLabel, 25, SongItTheme.SECONDARY, true)
 	SongItTheme.button($Backdrop/Center/Panel/Content/PrepareButton, false, 96)
 	SongItTheme.button(close_button, false, 96)
+	SongItTheme.button_icon(prepare_button, "system/play.svg", 32)
+	SongItTheme.button_icon(close_button, "system/back.svg", 32)
 	close_button.pressed.connect(hide_detail)
 	prepare_button.pressed.connect(_on_prepare_pressed)
 	OnlineMusicService.audio_resolution.progress.connect(_on_resolution_progress)
@@ -41,7 +43,7 @@ func show_track(value: OnlineTrack) -> void:
 	artist_label.text = track.get_display_artist()
 	album_label.text = track.album if not track.album.is_empty() else "Àlbum no disponible"
 	duration_label.text = _duration(track.duration_seconds) if track.duration_seconds > 0.0 else "Durada no disponible"
-	cover.texture = load("res://assets/images/nav/musica.png")
+	cover.texture = SongItTheme.icon_texture("music/song.svg")
 	SongItTheme.tint_icon(cover, SongItTheme.PURPLE_LIGHT)
 	show()
 	move_to_front()
@@ -70,7 +72,7 @@ func _on_prepare_pressed() -> void:
 		prepare_button.text = "Tornar-ho a provar"
 		return
 	resolved_audio = audio
-	info_label.text = "✓ Àudio preparat\nFont: YouTube\nQualitat: %s\nDurada: %s" % [audio.quality_preset.capitalize(), _duration(audio.duration_seconds)]
+	info_label.text = "Àudio preparat\nFont: YouTube\nQualitat: %s\nDurada: %s" % [audio.quality_preset.capitalize(), _duration(audio.duration_seconds)]
 	prepare_button.text = "Continuar"
 
 func _on_resolution_progress(stage: String) -> void:

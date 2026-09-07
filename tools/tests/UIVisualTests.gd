@@ -23,6 +23,7 @@ func run() -> void:
 		return
 	var manifest: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/audio/songs/songs_manifest.json"))
 	DirAccess.make_dir_recursive_absolute("res://builds/ui-v2")
+	DirAccess.make_dir_recursive_absolute("res://builds/visual-review")
 	SaveManager.profile = PlayerProfile.create_default_profile()
 	SaveManager.profile.add_recent_song(str(manifest[0].title), str(manifest[0].path))
 	SaveManager.profile.add_recent_song("Test Song", "res://assets/audio/songs/test_song.ogg")
@@ -30,7 +31,7 @@ func run() -> void:
 		get_window().size = resolution
 		await settle()
 		print("WINDOW ", get_window().size, " CONTENT ", get_viewport().get_visible_rect().size)
-		for screen_name: String in ["MainMenu", "SongLibrary", "DifficultySelect", "Gameplay", "Results"]:
+		for screen_name: String in ["MainMenu", "SongLibrary", "DifficultySelect", "Gameplay", "Results", "Profile", "Settings", "Shop", "Tutorial"]:
 			GameState.song_title = str(manifest[0].title)
 			GameState.selected_song_path = str(manifest[0].path)
 			GameState.difficulty = "Normal"
@@ -65,7 +66,24 @@ func run() -> void:
 			var shot = get_viewport().get_texture().get_image()
 			check(not shot.is_empty(), "Blank capture")
 			shot.save_png("res://builds/ui-v2/%s-%sx%s.png" % [screen_name, resolution.x, resolution.y])
+			if resolution == Vector2i(1080, 1920):
+				var review_names: Dictionary = {
+					"MainMenu": "Main-Branding.png",
+					"SongLibrary": "Music-Icons.png",
+					"DifficultySelect": "Difficulty-Polish.png",
+					"Gameplay": "Gameplay-HUD-Polish.png",
+					"Results": "Results-Polish.png",
+					"Profile": "Profile-Polish.png",
+					"Settings": "Settings-Polish.png"
+				}
+				if review_names.has(screen_name):
+					shot.save_png("res://builds/visual-review/" + str(review_names[screen_name]))
 			if screen_name == "SongLibrary":
+				if resolution == Vector2i(1080, 1920):
+					screen._show_online_state("Buscant música online…")
+					await settle()
+					get_viewport().get_texture().get_image().save_png("res://builds/visual-review/Search-Online.png")
+					screen._show_library_content()
 				check(screen.builtin_songs_container.get_child_count() == 58, "Builtin count")
 				check(screen.recent_songs_container.get_child_count() == 2, "Recent count")
 				screen.get_node("ContentScroll").scroll_vertical = 100000

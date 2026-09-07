@@ -47,11 +47,13 @@
 ## Polish
 
 - [x] Icon audit
-- [ ] Replace legacy icons with a coherent rounded Song it set
-- [ ] Create missing icons after the online flow is stable
-- [ ] Final UI pass
-- [ ] Final logo pass
-- [ ] Logo final: add outer circle
+- [x] Replace legacy icons with a coherent rounded Song it set
+- [x] Create navigation, system, music, profile and results icon families
+- [x] Final visual identity pass
+- [x] Final logo pass
+- [x] Logo final: add outer circle
+- [ ] Physical Android launcher crop review
+- [ ] Final accessibility and brand cleanup after device review
 
 ## Builtin Removal Gate
 

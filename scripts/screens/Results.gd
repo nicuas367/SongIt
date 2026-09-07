@@ -112,7 +112,7 @@ func _fill_results() -> void:
 	rank_label.text = "Rang: " + GameState.rank
 	rank_label.add_theme_color_override("font_color", _get_rank_color(GameState.rank))
 	record_label.text = "Nou rècord!" if GameState.new_record else "Sense nou rècord"
-	record_label.add_theme_color_override("font_color", Color("#FFD447") if GameState.new_record else Color(0.627451, 0.627451, 0.627451, 1))
+	record_label.add_theme_color_override("font_color", SongItTheme.PERFECT if GameState.new_record else SongItTheme.SECONDARY)
 	score_label.text = "Puntuació: " + str(GameState.score)
 	accuracy_label.text = "Precisió: " + str(round(GameState.accuracy * 10.0) / 10.0) + "%"
 	combo_label.text = "Combo màxim: " + str(GameState.max_combo)
@@ -136,15 +136,15 @@ func _fill_results() -> void:
 func _get_rank_color(rank: String) -> Color:
 	match rank:
 		"S":
-			return Color("#FFD447")
+			return SongItTheme.PERFECT
 		"A":
-			return Color("#A855FF")
+			return SongItTheme.PURPLE_BRIGHT
 		"B":
-			return Color("#2D9CFF")
+			return SongItTheme.GOOD
 		"C":
-			return Color("#2DFF88")
+			return SongItTheme.SECONDARY
 		_:
-			return Color("#FF4D6D")
+			return SongItTheme.MISS
 
 func _get_record_details_text() -> String:
 	var improvements: Array[String] = []

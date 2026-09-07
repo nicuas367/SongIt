@@ -15,6 +15,7 @@ builds/android/*
 builds/ui-v2/
 builds/ui-v2-review/
 builds/online-music-review/
+builds/visual-review/
 
 # Keep readme/placeholder files
 !dist/README_PLAY.txt
