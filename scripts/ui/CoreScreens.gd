@@ -193,7 +193,7 @@ static func library(screen: Control) -> void:
 	screen.recent_songs_container.reparent(content)
 	content.move_child(screen.recent_songs_container, 5)
 	builtin_title.reparent(content)
-	builtin_title.text = "Cançons del joc · " + str(screen.builtin_songs_container.get_child_count())
+	builtin_title.text = "Cançons del joc · " + str(screen.get_meta("builtin_count", 0))
 	screen.set_meta("builtin_count_label", builtin_title)
 	SongItTheme.label(builtin_title, SongItTheme.H2)
 	content.move_child(builtin_title, 6)

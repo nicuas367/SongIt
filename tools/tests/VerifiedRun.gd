@@ -4,10 +4,15 @@ const Catalog = preload("res://scripts/music/VerifiedCatalog.gd")
 var game
 var id: String
 var last_report := -1
+var paused_once := false
 
 func _ready() -> void:
-	get_tree().create_timer(260).timeout.connect(func(): get_tree().quit(9))
-	id = OS.get_cmdline_user_args()[0]
+	get_tree().create_timer(480).timeout.connect(func(): get_tree().quit(9))
+	var args := OS.get_cmdline_user_args()
+	if args.is_empty() or not Catalog.TRACKS.has(args[0]):
+		get_tree().quit(1)
+		return
+	id = args[0]
 	var library = load("res://scenes/screens/SongLibrary.tscn").instantiate()
 	add_child(library)
 	library._filter_catalog(Catalog.TRACKS[id][0])
@@ -20,7 +25,11 @@ func _ready() -> void:
 		get_tree().quit(3)
 		return
 	library.queue_free()
-	GameState.difficulty = "Normal"
+	var difficulty = load("res://scenes/screens/DifficultySelect.tscn").instantiate()
+	add_child(difficulty)
+	difficulty.normal_button.pressed.emit()
+	difficulty._on_play_pressed()
+	difficulty.queue_free()
 	game = load("res://scenes/screens/Gameplay.tscn").instantiate()
 	game.results_requested.connect(_results)
 	game.main_menu_requested.connect(func(): get_tree().quit(4))
@@ -30,6 +39,16 @@ func _process(_delta: float) -> void:
 	if game == null or not game.is_playing:
 		return
 	var t: float = game.song_time
+	if t > 5 and not paused_once and not game._has_active_action():
+		paused_once = true
+		game._pause_game()
+		await get_tree().create_timer(0.5).timeout
+		if not game.audio_player.stream_paused or game.song_time != t:
+			get_tree().quit(6)
+			return
+		game._resume_game()
+		print("Pause/resume OK")
+		return
 	if int(t / 30) > last_report:
 		last_report = int(t / 30)
 		print(id, " time ", t, " score ", game.score)
@@ -45,4 +64,11 @@ func _process(_delta: float) -> void:
 
 func _results() -> void:
 	print(id, " end ", game.song_time, " hits ", GameState.perfect_count + GameState.good_count, " misses ", GameState.miss_count)
-	get_tree().quit(0 if game.song_time >= game.song_length - 1 and GameState.score > 0 else 5)
+	if OS.get_name() == "Android" and ProjectSettings.get_setting("application/run/main_scene") == "res://scenes/VerifiedRun.tscn":
+		var screen = load("res://scenes/screens/Results.tscn").instantiate()
+		game.hide()
+		add_child(screen)
+		var key := SaveManager.profile.get_song_record_key(GameState.selected_song_path, GameState.difficulty)
+		print("QA record ", key, " saved=", SaveManager.profile.song_records.has(key))
+		await get_tree().create_timer(15).timeout
+	get_tree().quit(0 if paused_once and GameState.selected_song_path == "isrc://" + id and game.song_time >= game.song_length - 1 and GameState.score > 0 else 5)

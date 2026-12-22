@@ -195,7 +195,7 @@ func run() -> void:
 	check(screen.builtin_songs_container.get_child_count() == 58, "58 builtin songs")
 	var events: Array[String] = []
 	screen._filter_catalog("")
-	check(screen.catalog.visible and screen.catalog.get_child_count() == 3, "Show both reviewed tracks before typing")
+	check(screen.catalog.visible and screen.catalog.get_child_count() == catalog.TRACKS.size() + 1, "Show all reviewed tracks before typing")
 	screen._filter_catalog("snitch")
 	check(screen.catalog.get_child_count() == 2, "Filter reviewed tracks")
 	var pending := HTTPRequest.new()

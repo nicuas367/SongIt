@@ -77,18 +77,22 @@ func _refresh_profile_summary() -> void:
 
 func _refresh_song_info() -> void:
 	var title: String = GameState.song_title
-	if title.is_empty():
-		title = "Test Song"
-	selected_song_info_label.text = "Canco actual: " + title
+	if title.is_empty() or (GameState.selected_song_source == "builtin" and not ResourceLoader.exists(GameState.selected_song_path)):
+		selected_song_info_label.text = "Tria una cançó per començar"
+		return
+	selected_song_info_label.text = "Cançó actual: " + title
 
 func _refresh_builtin_songs() -> void:
 	for child: Node in builtin_songs_container.get_children():
 		builtin_songs_container.remove_child(child)
 		child.queue_free()
 	var builtin_songs: Array[Dictionary] = _scan_builtin_songs()
+	set_meta("builtin_count", builtin_songs.size())
+	if has_meta("builtin_count_label"):
+		get_meta("builtin_count_label").text = "Cançons del joc · " + str(builtin_songs.size())
 	if builtin_songs.is_empty():
 		var empty_label: Label = Label.new()
-		empty_label.text = "No hi ha cancons incloses al joc.\nPosa fitxers .mp3, .wav o .ogg a assets/audio/songs/ abans d'exportar."
+		empty_label.text = "Tria una cançó online o importa un fitxer d’àudio."
 		empty_label.add_theme_color_override("font_color", Color(0.62, 0.62, 0.62, 1.0))
 		empty_label.add_theme_font_size_override("font_size", 23)
 		empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -96,8 +100,6 @@ func _refresh_builtin_songs() -> void:
 		return
 	for song_data: Dictionary in builtin_songs:
 		_create_builtin_song_row(song_data)
-	if has_meta("builtin_count_label"):
-		get_meta("builtin_count_label").text = "Cançons del joc · " + str(builtin_songs.size())
 
 func _scan_builtin_songs() -> Array[Dictionary]:
 	var manifest_songs: Array[Dictionary] = _load_builtin_songs_manifest()
@@ -403,6 +405,19 @@ const Catalog = preload("res://scripts/music/VerifiedCatalog.gd")
 var catalog := VBoxContainer.new()
 var download: HTTPRequest
 var credit := Label.new()
+var loading_title := ""
+var last_percent := -1
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(download):
+		return
+	var size := download.get_body_size()
+	if size <= 0:
+		return
+	var percent := clampi(int(100.0 * download.get_downloaded_bytes() / size), 0, 100)
+	if percent != last_percent:
+		last_percent = percent
+		credit.text = "Carregant %s · %d %%" % [loading_title, percent]
 
 func _setup_catalog() -> void:
 	var parent := search_bar.get_parent()
@@ -448,7 +463,9 @@ func _select_verified(id: String) -> void:
 		if child is Button:
 			child.visible = child.text.ends_with(Catalog.TRACKS[id][0])
 			child.text = "Cancel·la"
-	credit.text = "Carregant i verificant " + Catalog.TRACKS[id][0] + "…"
+	loading_title = Catalog.TRACKS[id][0]
+	last_percent = -1
+	credit.text = "Carregant i verificant " + loading_title + "…"
 	var stream := await Catalog.fetch(download, id)
 	_filter_catalog(search_bar.text)
 	if stream == null:
