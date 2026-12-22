@@ -126,8 +126,18 @@ func calculate_metadata_match_score(query: String, track: OnlineTrack, provider_
 
 func filter_and_sort(tracks: Array[OnlineTrack]) -> Array[OnlineTrack]:
 	var by_key: Dictionary = {}
+	var identified: Dictionary = {}
+	for track: OnlineTrack in tracks:
+		if not track.isrc.strip_edges().is_empty():
+			identified[TrackMatcher.approximate_key(track)] = true
 	for track: OnlineTrack in tracks:
 		var key := TrackMatcher.approximate_key(track)
+		# A weaker entry without an ISRC must not collapse distinct recordings.
+		var code := track.isrc.strip_edges().to_upper()
+		if not code.is_empty():
+			key += "|" + code
+		elif identified.has(key):
+			continue
 		if not by_key.has(key) or _quality(track) > _quality(by_key[key]):
 			by_key[key] = track
 	var result: Array[OnlineTrack] = []

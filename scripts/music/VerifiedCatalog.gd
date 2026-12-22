@@ -38,3 +38,24 @@ static func fetch(request: HTTPRequest, id: String) -> AudioStreamMP3:
 	if response[0] != HTTPRequest.RESULT_SUCCESS or response[1] != 200:
 		return null
 	return decode(id, response[3])
+
+# Discovery results are hints. Only an independently reviewed catalog entry can supply audio.
+static func match_recording(track: OnlineTrack) -> String:
+	if track == null or not is_finite(track.duration_seconds) or track.duration_seconds <= 0.0:
+		return ""
+	if track.get_display_artist().strip_edges().to_lower() != "kevin macleod":
+		return ""
+	var supplied := track.isrc.strip_edges().to_upper()
+	var found := ""
+	for id: String in TRACKS:
+		var record: Array = TRACKS[id]
+		if not supplied.is_empty() and supplied != id:
+			continue
+		if track.title.strip_edges().to_lower() != str(record[0]).to_lower():
+			continue
+		if absf(track.duration_seconds - float(record[2])) > 2.0:
+			continue
+		if not found.is_empty():
+			return ""
+		found = id
+	return found

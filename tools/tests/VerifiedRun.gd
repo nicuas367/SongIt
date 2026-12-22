@@ -19,7 +19,18 @@ func _ready() -> void:
 	if library.catalog.get_child_count() != 2 or Catalog.decode(id, PackedByteArray([1])) != null:
 		get_tree().quit(2)
 		return
-	await library._select_verified(id)
+	if args.has("--detail"):
+		var metadata := OnlineTrack.new()
+		metadata.id = "qa-detail"
+		metadata.title = Catalog.TRACKS[id][0]
+		metadata.artist = "Kevin MacLeod"
+		metadata.duration_seconds = Catalog.TRACKS[id][2]
+		library._on_online_track_pressed(metadata)
+		library.online_track_detail.prepare_button.pressed.emit()
+		while is_instance_valid(library.download):
+			await get_tree().process_frame
+	else:
+		await library._select_verified(id)
 	if GameState.selected_song_path != "isrc://" + id:
 		print(library.credit.text)
 		get_tree().quit(3)

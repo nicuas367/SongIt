@@ -108,11 +108,20 @@ func _run() -> void:
 	var detail: Control = load("res://scenes/components/OnlineTrackDetail.tscn").instantiate()
 	root.add_child(detail)
 	detail.show_track(track)
-	check(detail.prepare_button.text == "Preparar cançó" and not detail.prepare_button.disabled, "prepare CTA")
-	detail.resolved_audio = result
+	var requested: Array[String] = []
+	detail.recording_requested.connect(func(id: String): requested.append(id))
+	check(detail.prepare_button.disabled, "Metadata cannot claim audio availability")
 	var prior_path: String = root.get_node("GameState").selected_song_path
 	detail._on_prepare_pressed()
-	check(detail.info_label.text == "Preparada per analitzar" and root.get_node("GameState").selected_song_path == prior_path, "continue does not enter gameplay")
+	check(requested.is_empty() and root.get_node("GameState").selected_song_path == prior_path, "No fake playback")
+	var verified := OnlineTrack.new()
+	verified.title = "Pixelland"
+	verified.artist = "Kevin MacLeod"
+	verified.duration_seconds = 234
+	detail.show_track(verified)
+	check(not detail.prepare_button.disabled, "Verified source available")
+	detail._on_prepare_pressed()
+	check(requested == ["USUAN1500076"] and not detail.visible, "Dispatch reviewed recording only")
 	detail.queue_free()
 	print("AUDIO_RESOLUTION_TESTS: ", "PASS" if failures == 0 else "FAIL", " failures=", failures)
 	quit(0 if failures == 0 else 1)

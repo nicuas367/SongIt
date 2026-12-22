@@ -29,8 +29,8 @@ func tracks_match(left: OnlineTrack, right: OnlineTrack) -> bool:
 	for provider_id: Variant in left.source_ids:
 		if right.source_ids.has(provider_id) and str(left.source_ids[provider_id]) != str(right.source_ids[provider_id]):
 			return false
-	if not left.isrc.is_empty() and left.isrc.to_upper() == right.isrc.to_upper():
-		return true
+	if not left.isrc.is_empty() and not right.isrc.is_empty():
+		return left.isrc.to_upper() == right.isrc.to_upper()
 	var left_title := TrackMatcher.normalize_text(left.title)
 	var right_title := TrackMatcher.normalize_text(right.title)
 	if left_title.is_empty() or right_title.is_empty():

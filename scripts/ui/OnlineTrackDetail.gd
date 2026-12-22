@@ -2,6 +2,8 @@ class_name OnlineTrackDetail
 extends Control
 
 signal closed
+signal recording_requested(id: String)
+const Catalog = preload("res://scripts/music/VerifiedCatalog.gd")
 @onready var cover: TextureRect = $Backdrop/Center/Panel/Content/Cover
 @onready var title_label: Label = $Backdrop/Center/Panel/Content/TitleLabel
 @onready var artist_label: Label = $Backdrop/Center/Panel/Content/ArtistLabel
@@ -11,8 +13,6 @@ signal closed
 var track: OnlineTrack
 @onready var info_label: Label = $Backdrop/Center/Panel/Content/InfoLabel
 @onready var prepare_button: Button = $Backdrop/Center/Panel/Content/PrepareButton
-var resolved_audio: ResolvedAudio
-var _generation: int = 0
 
 func _ready() -> void:
 	$Backdrop/Center/Panel.theme = SongItTheme.get_theme()
@@ -29,15 +29,13 @@ func _ready() -> void:
 	SongItTheme.button_icon(close_button, "system/back.svg", 32)
 	close_button.pressed.connect(hide_detail)
 	prepare_button.pressed.connect(_on_prepare_pressed)
-	OnlineMusicService.audio_resolution.progress.connect(_on_resolution_progress)
 	OnlineMusicService.cover_cache.cover_ready.connect(_on_cover_ready)
 
 func show_track(value: OnlineTrack) -> void:
-	_generation += 1
-	resolved_audio = null
-	prepare_button.text = "Preparar cançó"
-	prepare_button.disabled = false
-	info_label.text = ""
+	var recording_id := Catalog.match_recording(value)
+	prepare_button.disabled = recording_id.is_empty()
+	prepare_button.text = "Sense font verificada" if recording_id.is_empty() else "Carrega la gravació"
+	info_label.text = "Només metadades" if recording_id.is_empty() else "Incompetech · CC BY 4.0 · " + recording_id
 	track = value
 	title_label.text = track.title
 	artist_label.text = track.get_display_artist()
@@ -52,35 +50,15 @@ func show_track(value: OnlineTrack) -> void:
 		_set_cover(path)
 
 func hide_detail() -> void:
-	_generation += 1
-	resolved_audio = null
 	hide()
 	closed.emit()
 
 func _on_prepare_pressed() -> void:
-	if resolved_audio != null and not resolved_audio.is_expired():
-		info_label.text = "Preparada per analitzar"
+	var recording_id := Catalog.match_recording(track)
+	if recording_id.is_empty() or not visible:
 		return
-	var token := _generation
-	prepare_button.disabled = true
-	info_label.text = "Buscant font d'àudio…"
-	var audio: ResolvedAudio = await OnlineMusicService.audio_resolution.resolve_audio(track)
-	if token != _generation or not visible: return
-	prepare_button.disabled = false
-	if audio == null:
-		info_label.text = ResolveError.message(OnlineMusicService.audio_resolution.last_error)
-		prepare_button.text = "Tornar-ho a provar"
-		return
-	resolved_audio = audio
-	info_label.text = "Àudio preparat\nFont: YouTube\nQualitat: %s\nDurada: %s" % [audio.quality_preset.capitalize(), _duration(audio.duration_seconds)]
-	prepare_button.text = "Continuar"
-
-func _on_resolution_progress(stage: String) -> void:
-	if not visible or not prepare_button.disabled: return
-	match stage:
-		"searching": info_label.text = "Buscant font d'àudio…"
-		"matching": info_label.text = "Verificant versió…"
-		"resolving": info_label.text = "Obtenint àudio…"
+	hide_detail()
+	recording_requested.emit(recording_id)
 
 func _on_cover_ready(url: String, path: String) -> void:
 	if track != null and url == track.cover_url and not path.is_empty():

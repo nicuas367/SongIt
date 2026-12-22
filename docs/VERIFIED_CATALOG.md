@@ -49,3 +49,13 @@ tools/compare_chart_candidates.ps1 rep Chart, MetadataDirectory i OutputCsv. Esp
 Per executar una partida instrumental a Android en un paquet separat, indica -AutoTrack USUAN1200040 i un directori de sortida diferent. El paquet com.songit.autotest inicia VerifiedRun, registra el progrés, prova una pausa i mostra els resultats durant 15 segons. Revisa el temps final, els encerts i QA record a logcat. No instal·lis aquest paquet com a versió per a jugadors.
 
 En AOSP API 30 x86_64 amb Android Emulator 37.4.4 s’ha necessitat -gpu host -feature GLESDynamicVersion. Comprova amb adb shell getprop ro.opengles.version que el dispositiu exposa OpenGL ES 3.0 o posterior. El valor 131072 correspon a ES 2.0 i 196608 a ES 3.0.
+
+## Connexió del cercador amb el catàleg
+OnlineTrackDetail ara sol·licita la font revisada a SongLibrary. L’antic flux experimental de resolució es conserva per diagnòstic. Un enllaç temporal resolt no activava mai la dificultat i la pantalla mostrava una confirmació enganyosa. La fitxa mostra Només metadades quan no hi ha una font compatible. El catàleg exigeix artista i títol coincidents, durada amb marge de dos segons i un ISRC compatible quan existeix. El contingut es comprova sempre amb SHA-256. Si manca ISRC només es pot oferir l’entrada explícita i única del catàleg. Aquest suggeriment no certifica que la pista d’un altre servei sigui idèntica.
+
+Proves amb perfil aïllat des de Game. La primera utilitza una fitxa sintètica i una descàrrega HTTPS real. La segona només comprova la cobertura prèvia a una descàrrega, amb una captura local externa al repositori.
+
+~~~powershell
+godot --headless --path . --scene res://tools/tests/VerifiedRun.tscn -- USUAN1400011 --detail
+godot --headless --path . --script res://tools/tests/ChartAudit.gd -- (Resolve-Path ../Top50.csv).Path
+~~~

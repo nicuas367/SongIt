@@ -61,6 +61,7 @@ func _ready() -> void:
 	_refresh_song_info()
 	CoreScreens.library(self)
 	_setup_catalog()
+	online_track_detail.recording_requested.connect(_load_matching_recording)
 	get_node("ContentScroll").get_v_scroll_bar().value_changed.connect(_on_library_scrolled)
 	_show_library_content()
 
@@ -477,3 +478,14 @@ func _select_verified(id: String) -> void:
 	GameState.song_title = Catalog.TRACKS[id][0] + " · Kevin MacLeod"
 	GameState.verified_stream = stream
 	song_selected.emit()
+
+func _load_matching_recording(id: String) -> void:
+	if not Catalog.TRACKS.has(id) or Catalog.match_recording(GameState.selected_online_track) != id:
+		return
+	search_debounce_timer.stop()
+	OnlineMusicService.clear_results()
+	search_bar.text = Catalog.TRACKS[id][0]
+	_filter_catalog(search_bar.text)
+	_show_library_content()
+	get_node("ContentScroll").scroll_vertical = 0
+	_select_verified(id)

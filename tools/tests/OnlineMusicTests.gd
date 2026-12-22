@@ -103,6 +103,21 @@ func run() -> void:
 	catalog_expected.isrc = "ES1234567890"
 	var merged := merger.merge([catalog_expected], [mb_expected])
 	check(merged.size() == 1, "ISRC merger")
+	var conflicting := OnlineTrack.from_dictionary(mb_expected.to_dictionary())
+	conflicting.isrc = "ES1234567891"
+	check(not merger.tracks_match(catalog_expected, conflicting), "Do not merge conflicting ISRCs")
+	var variants: Array[OnlineTrack] = [catalog_expected, conflicting]
+	check(MusicBrainzMetadataProvider.new().filter_and_sort(variants).size() == 2, "Keep distinct recordings in provider")
+	var candidate := _track("Pixelland", "Kevin MacLeod", "itunes", 234.0)
+	check(catalog.match_recording(candidate) == "USUAN1500076", "Exact source match")
+	candidate.isrc = "USUAN1500029"
+	check(catalog.match_recording(candidate).is_empty(), "Reject other recording")
+	candidate.isrc = "USUAN1500076"
+	candidate.title += " (Live)"
+	check(catalog.match_recording(candidate).is_empty(), "Reject live version")
+	candidate.title = "Pixelland"
+	candidate.duration_seconds = 30.0
+	check(catalog.match_recording(candidate).is_empty(), "Reject preview")
 	check(merged[0].source_ids.has("itunes") and merged[0].source_ids.has("musicbrainz"), "Merged source IDs")
 	var ranker := TrackRanker.new()
 	var partial := _track("Hola Soy Yo", "Otro Artista", "itunes", 190.0)
@@ -221,6 +236,12 @@ func run() -> void:
 	screen._on_online_track_pressed(track)
 	check(GameState.selected_song_source == source_before and GameState.selected_online_track.id == track.id, "Online selection")
 	check(GameState.selected_song_path == playable_path_before and events.is_empty(), "No fake playback or playable replacement")
+	OnlineMusicService.set_network_enabled(false)
+	screen._on_online_track_pressed(_track("Pixelland", "Kevin MacLeod", "itunes", 234))
+	screen.online_track_detail.prepare_button.pressed.emit()
+	check(screen.search_bar.text == "Pixelland" and screen.credit.text == "Sense connexió", "Detail hands off to library and honors offline mode")
+	check(GameState.selected_song_path == playable_path_before and events.is_empty(), "Offline detail keeps previous selection")
+	screen.search_bar.text = "Blinding Lights"
 	screen._on_online_search_failed("blinding lights", "offline")
 	check(screen.online_status_label.text == "Sense connexió.", "Offline state")
 	var empty_results: Array[OnlineTrack] = []
