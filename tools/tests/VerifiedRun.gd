@@ -67,8 +67,9 @@ func _results() -> void:
 	if OS.get_name() == "Android" and ProjectSettings.get_setting("application/run/main_scene") == "res://scenes/VerifiedRun.tscn":
 		var screen = load("res://scenes/screens/Results.tscn").instantiate()
 		game.hide()
+		game.get_node("UI").hide()
 		add_child(screen)
 		var key := SaveManager.profile.get_song_record_key(GameState.selected_song_path, GameState.difficulty)
 		print("QA record ", key, " saved=", SaveManager.profile.song_records.has(key))
 		await get_tree().create_timer(15).timeout
-	get_tree().quit(0 if paused_once and GameState.selected_song_path == "isrc://" + id and game.song_time >= game.song_length - 1 and GameState.score > 0 else 5)
+	get_tree().quit(0 if GameState.song_completed and paused_once and GameState.selected_song_path == "isrc://" + id and game.song_time >= game.song_length - 1 and GameState.score > 0 else 5)

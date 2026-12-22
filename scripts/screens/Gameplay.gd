@@ -587,6 +587,7 @@ func _animate_lives_loss() -> void:
 func _game_over() -> void:
 	if is_game_over:
 		return
+	GameState.song_completed = false
 	is_game_over = true
 	is_playing = false
 	if audio_player.playing:
@@ -601,6 +602,7 @@ func _finish_song() -> void:
 		return
 	if is_game_over:
 		return
+	GameState.song_completed = true
 	is_game_over = true
 	is_playing = false
 	_clear_active_notes()

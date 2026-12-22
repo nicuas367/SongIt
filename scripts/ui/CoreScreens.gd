@@ -284,7 +284,7 @@ static func results(screen: Control) -> void:
 		if node is Label:
 			SongItTheme.label(node, 28, SongItTheme.SECONDARY, true)
 	SongItTheme.label(screen.title_label, 54, SongItTheme.WHITE, true)
-	screen.title_label.text = "Cançó completada!"
+	screen.title_label.text = "Cançó completada!" if GameState.song_completed else "Sense vides"
 	var song = HBoxContainer.new()
 	content.add_child(song)
 	content.move_child(song, 1)

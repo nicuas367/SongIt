@@ -59,6 +59,9 @@ func _apply_results_once() -> void:
 
 func _apply_song_record_once() -> void:
 	GameState.rank = SaveManager.profile.get_rank_from_accuracy(GameState.accuracy)
+	if not GameState.song_completed and GameState.score == 0:
+		GameState.new_record = false
+		return
 	var record_result: Dictionary = SaveManager.profile.update_song_record(
 		GameState.song_title,
 		GameState.difficulty,

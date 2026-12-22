@@ -1,6 +1,7 @@
 extends Node
 
 var score: int = 0
+var song_completed := false
 var max_combo: int = 0
 var perfect_count: int = 0
 var good_count: int = 0
@@ -28,6 +29,7 @@ var is_tutorial_mode: bool = false
 var tutorial_step: int = 0
 
 func reset_run() -> void:
+	song_completed = false
 	score = 0
 	max_combo = 0
 	perfect_count = 0

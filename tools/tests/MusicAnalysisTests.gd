@@ -287,8 +287,20 @@ func test_gameplay() -> void:
 
 func test_profile_and_screens() -> void:
 	GameState.is_tutorial_mode = false
+	var saved_score := GameState.score
+	var record_count := SaveManager.profile.song_records.size()
+	GameState.score = 0
+	GameState.song_completed = false
+	var failed = load("res://scenes/screens/Results.tscn").instantiate()
+	add_child(failed)
+	check(failed.title_label.text == "Sense vides" and not failed.record_label.visible, "No false completion or zero record")
+	check(SaveManager.profile.song_records.size() == record_count, "No record on zero-point loss")
+	failed.queue_free()
+	GameState.score = saved_score
+	GameState.song_completed = true
 	var results: Control = load("res://scenes/screens/Results.tscn").instantiate()
 	add_child(results)
+	check(results.title_label.text == "Cançó completada!", "Completed song title")
 	check(SaveManager.profile.games_played > 0, "Results not persisted")
 	check(not SaveManager.profile.song_records.is_empty(), "Record not saved")
 	results.queue_free()
