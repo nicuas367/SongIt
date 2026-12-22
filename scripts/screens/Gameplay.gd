@@ -20,7 +20,6 @@ signal restart_requested
 
 const RHYTHM_NOTE_SCENE: PackedScene = preload("res://scenes/gameplay/RhythmNote.tscn")
 const HIT_EFFECT_SCENE: PackedScene = preload("res://scenes/gameplay/HitEffect.tscn")
-const TEST_SONG_PATH: String = "res://assets/audio/songs/test_song.ogg"
 const PERFECT_COLOR: Color = SongItTheme.PERFECT
 const GOOD_COLOR: Color = SongItTheme.GOOD
 const MISS_COLOR: Color = SongItTheme.MISS
@@ -42,11 +41,11 @@ var active_drag_note: RhythmNote = null
 var active_drag_pointer_id: int = -1
 var approach_time: float = 1.2
 var song_time: float = 0.0
-var fallback_song_time: float = 0.0
 var timing_offset_seconds: float = 0.0
 var is_playing: bool = false
 var is_game_over: bool = false
 var has_audio: bool = false
+var stopped_frames := 0
 var song_length: float = 45.0
 var equipped_note_color: Color = Color("#7A35FF")
 var feedback_tween: Tween = null
@@ -68,7 +67,7 @@ func _ready() -> void:
 	_prepare_game()
 	CoreScreens.gameplay(self)
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if is_preparing:
 		if is_counting_down:
 			return
@@ -79,6 +78,9 @@ func _process(delta: float) -> void:
 			analysis_job = MusicAnalysisJob.new()
 			analysis_job.begin(audio_player.stream, song_length, GameState.selected_song_path)
 		if analysis_job.step():
+			if GameState.selected_song_source == "verified" and analysis_job.result == null:
+				_abort_audio()
+				return
 			_generate_song_map(analysis_job.result)
 			analysis_job = null
 			is_counting_down = true
@@ -87,6 +89,7 @@ func _process(delta: float) -> void:
 	if is_paused or not is_playing or is_game_over:
 		return
 	if has_audio and audio_player.playing:
+		stopped_frames = 0
 		var playback_time: float = audio_player.get_playback_position()
 		playback_time += AudioServer.get_time_since_last_mix()
 		playback_time -= AudioServer.get_output_latency()
@@ -96,15 +99,14 @@ func _process(delta: float) -> void:
 		if song_length > 0.0:
 			progress_bar.value = clampf(playback_time / song_length, 0.0, 1.0)
 	else:
-		fallback_song_time += delta
-		song_time = maxf(fallback_song_time + timing_offset_seconds, 0.0)
-		if song_length > 0.0:
-			progress_bar.value = clampf(fallback_song_time / song_length, 0.0, 1.0)
+		# AudioStreamPlayer can report stopped one frame before emitting finished.
+		stopped_frames += 1
+		if stopped_frames > 3:
+			_abort_audio()
+		return
 	_spawn_due_notes()
 	_update_active_notes()
 	pause_button.disabled = _has_active_action()
-	if not has_audio and fallback_song_time >= 46.0:
-		_finish_song()
 
 func _input(event: InputEvent) -> void:
 	if is_game_over or is_preparing:
@@ -233,7 +235,6 @@ func _prepare_game() -> void:
 	active_drag_pointer_id = -1
 	note_index = 0
 	song_time = 0.0
-	fallback_song_time = 0.0
 	is_game_over = false
 	is_paused = false
 	pause_overlay.visible = false
@@ -241,7 +242,10 @@ func _prepare_game() -> void:
 	_load_equipped_note_color()
 	progress_bar.value = 0.0
 	song_info_label.text = GameState.song_title + " · " + GameState.difficulty
-	_load_test_song_if_available()
+	_load_audio()
+	if not has_audio:
+		_abort_audio()
+		return
 	_detect_song_length()
 	_apply_difficulty_settings()
 	_update_ui()
@@ -262,13 +266,19 @@ func _load_timing_offset() -> void:
 	if SaveManager.profile != null:
 		timing_offset_seconds = SaveManager.profile.get_audio_offset_seconds()
 
-func _load_test_song_if_available() -> void:
-	var selected_audio: AudioStream = _load_selected_audio()
-	has_audio = selected_audio != null
-	if has_audio:
-		audio_player.stream = selected_audio
-	if not has_audio:
-		push_warning("No existeix res://assets/audio/songs/test_song.ogg. S'usarà un rellotge silenciós de 46 segons.")
+func _abort_audio() -> void:
+	is_preparing = false
+	is_playing = false
+	is_game_over = true
+	audio_player.stop()
+	feedback_label.text = "Àudio no disponible"
+	pause_button.disabled = true
+	await get_tree().create_timer(1.5).timeout
+	main_menu_requested.emit()
+
+func _load_audio() -> void:
+	audio_player.stream = _load_selected_audio()
+	has_audio = audio_player.stream != null and audio_player.stream.get_length() > 0.0
 
 func _detect_song_length() -> void:
 	song_length = 45.0
@@ -289,11 +299,14 @@ func _exit_tree() -> void:
 
 func _load_selected_audio() -> AudioStream:
 	var selected_path: String = GameState.selected_song_path.strip_edges()
-	print("Cançó seleccionada: ", selected_path)
-	var selected_audio: AudioStream = _load_audio_from_path(selected_path)
-	if selected_audio != null:
-		return selected_audio
-	return _load_audio_from_path(TEST_SONG_PATH)
+	if GameState.selected_song_source == "verified":
+		if GameState.verified_stream == null or not selected_path.begins_with("isrc://"):
+			return null
+		return preload("res://scripts/music/VerifiedCatalog.gd").decode(
+			selected_path.trim_prefix("isrc://"), GameState.verified_stream.data)
+	if GameState.selected_song_source == "online":
+		return null
+	return _load_audio_from_path(selected_path)
 
 func _load_audio_from_path(song_path: String) -> AudioStream:
 	if song_path.is_empty():
@@ -583,6 +596,9 @@ func _game_over() -> void:
 	results_requested.emit()
 
 func _finish_song() -> void:
+	if not is_game_over and song_time - timing_offset_seconds < song_length - 1.0:
+		_abort_audio()
+		return
 	if is_game_over:
 		return
 	is_game_over = true

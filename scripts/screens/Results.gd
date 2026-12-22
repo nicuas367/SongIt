@@ -65,7 +65,8 @@ func _apply_song_record_once() -> void:
 		GameState.score,
 		GameState.accuracy,
 		GameState.max_combo,
-		GameState.rank
+		GameState.rank,
+		GameState.selected_song_path if GameState.selected_song_source == "verified" else ""
 	)
 	var previous_record_value: Variant = record_result.get("previous_record", {})
 	var previous_record: Dictionary = {}

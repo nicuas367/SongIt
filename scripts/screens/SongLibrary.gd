@@ -60,6 +60,7 @@ func _ready() -> void:
 	_refresh_recent_songs()
 	_refresh_song_info()
 	CoreScreens.library(self)
+	_setup_catalog()
 	get_node("ContentScroll").get_v_scroll_bar().value_changed.connect(_on_library_scrolled)
 	_show_library_content()
 
@@ -122,7 +123,7 @@ func _load_builtin_songs_manifest() -> Array[Dictionary]:
 			continue
 		var song_data: Dictionary = entry
 		var path: String = str(song_data.get("path", "")).strip_edges()
-		if not path.begins_with("res://") or not _is_supported_audio_file(path.get_file()):
+		if not path.begins_with("res://") or not _is_supported_audio_file(path.get_file()) or not ResourceLoader.exists(path):
 			continue
 		var title: String = str(song_data.get("title", path.get_file())).strip_edges()
 		songs.append({
@@ -214,6 +215,7 @@ func _create_song_row(song_data: Dictionary, target_container: VBoxContainer, pr
 
 func _select_song(title: String, path: String) -> void:
 	GameState.song_title = title
+	GameState.verified_stream = null
 	GameState.selected_song_path = path
 	GameState.selected_online_track = null
 	info_label.text = "Tria o importa una canco"
@@ -393,6 +395,68 @@ func _on_library_scrolled(_value: float) -> void:
 		_request_visible_covers.call_deferred()
 
 func _on_online_track_pressed(track: OnlineTrack) -> void:
-	GameState.selected_song_source = "online"
+	# Browsing metadata must never change the active recording.
 	GameState.selected_online_track = OnlineTrack.from_dictionary(track.to_dictionary())
 	online_track_detail.show_track(GameState.selected_online_track)
+
+const Catalog = preload("res://scripts/music/VerifiedCatalog.gd")
+var catalog := VBoxContainer.new()
+var download: HTTPRequest
+var credit := Label.new()
+
+func _setup_catalog() -> void:
+	var parent := search_bar.get_parent()
+	parent.add_child(catalog)
+	parent.move_child(catalog, search_bar.get_index() + 1)
+	catalog.add_child(credit)
+	SongItTheme.label(credit, 24)
+	credit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	search_bar.text_changed.connect(_filter_catalog)
+	_filter_catalog("")
+
+func _filter_catalog(query: String) -> void:
+	if is_instance_valid(download):
+		download.cancel_request()
+		download.queue_free()
+		download = null
+	for child in catalog.get_children():
+		if child != credit:
+			catalog.remove_child(child)
+			child.queue_free()
+	credit.text = "Online · Kevin MacLeod (incompetech.com) · CC BY 4.0\nhttps://creativecommons.org/licenses/by/4.0/ · Notes automàtiques"
+	for id: String in Catalog.TRACKS:
+		var title: String = Catalog.TRACKS[id][0]
+		if not query.strip_edges().is_empty() and not (title + " Kevin MacLeod " + id).containsn(query.strip_edges()):
+			continue
+		var button := Button.new()
+		catalog.add_child(button)
+		SongItTheme.button(button, true, 86)
+		button.text = "Carrega · " + title
+		button.pressed.connect(_select_verified.bind(id))
+	catalog.visible = catalog.get_child_count() > 1
+
+func _select_verified(id: String) -> void:
+	if is_instance_valid(download):
+		_filter_catalog(search_bar.text)
+		return
+	if not OnlineMusicService.http_service.network_enabled:
+		credit.text = "Sense connexió"
+		return
+	download = HTTPRequest.new()
+	add_child(download)
+	for child in catalog.get_children():
+		if child is Button:
+			child.visible = child.text.ends_with(Catalog.TRACKS[id][0])
+			child.text = "Cancel·la"
+	credit.text = "Carregant i verificant " + Catalog.TRACKS[id][0] + "…"
+	var stream := await Catalog.fetch(download, id)
+	_filter_catalog(search_bar.text)
+	if stream == null:
+		credit.text += "\nNo s’ha pogut verificar l’àudio. Torna-ho a provar."
+		return
+	GameState.selected_online_track = null
+	GameState.selected_song_source = "verified"
+	GameState.selected_song_path = "isrc://" + id
+	GameState.song_title = Catalog.TRACKS[id][0] + " · Kevin MacLeod"
+	GameState.verified_stream = stream
+	song_selected.emit()

@@ -10,6 +10,7 @@ var song_title: String = "Test Song"
 var difficulty: String = "Normal"
 var selected_song_path: String = "res://assets/audio/songs/test_song.ogg"
 var selected_song_source: String = "builtin"
+var verified_stream: AudioStreamMP3 = null
 var selected_online_track: OnlineTrack = null
 var songers_earned: int = 0
 var xp_earned: int = 0
@@ -52,6 +53,7 @@ func reset_runtime_state() -> void:
 	difficulty = ""
 	selected_song_path = ""
 	selected_song_source = ""
+	verified_stream = null
 	selected_online_track = null
 	is_tutorial_mode = false
 	tutorial_step = 0

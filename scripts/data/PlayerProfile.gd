@@ -151,14 +151,14 @@ func is_rank_better(new_rank: String, old_rank: String) -> bool:
 	}
 	return int(rank_order.get(new_rank, 0)) > int(rank_order.get(old_rank, 0))
 
-func update_song_record(song_title: String, difficulty: String, score: int, accuracy: float, max_combo: int, rank: String) -> Dictionary:
+func update_song_record(song_title: String, difficulty: String, score: int, accuracy: float, max_combo: int, rank: String, recording_id: String = "") -> Dictionary:
 	var clean_song_title: String = song_title.strip_edges()
 	if clean_song_title.is_empty():
 		clean_song_title = "Test Song"
 	var clean_difficulty: String = difficulty.strip_edges()
 	if clean_difficulty.is_empty():
 		clean_difficulty = "Normal"
-	var record_key: String = get_song_record_key(clean_song_title, clean_difficulty)
+	var record_key: String = get_song_record_key(recording_id if not recording_id.is_empty() else clean_song_title, clean_difficulty)
 	var has_existing_record: bool = song_records.has(record_key) and song_records[record_key] is Dictionary
 	var previous_record: Dictionary = {}
 	if has_existing_record:

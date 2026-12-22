@@ -54,6 +54,24 @@ func _ready() -> void:
 	call_deferred("run")
 
 func run() -> void:
+	var game = load("res://scenes/screens/Gameplay.tscn").instantiate()
+	var previous_path := GameState.selected_song_path
+	var previous_source := GameState.selected_song_source
+	GameState.selected_song_path = "user://missing-track.mp3"
+	GameState.selected_song_source = "local"
+	check(game._load_selected_audio() == null, "Missing local track must not play test audio")
+	GameState.selected_song_source = "online"
+	GameState.selected_song_path = previous_path
+	check(game._load_selected_audio() == null, "Metadata cannot activate previous audio")
+	GameState.selected_song_source = "verified"
+	GameState.selected_song_path = "isrc://USUAN1400011"
+	check(game._load_selected_audio() == null, "Missing verified audio")
+	var catalog = preload("res://scripts/music/VerifiedCatalog.gd")
+	check(catalog.decode("USUAN1400011", PackedByteArray([1, 2])) == null, "Reject corrupt recording")
+	check(catalog.decode("unknown", PackedByteArray([1])) == null, "Reject unknown ID")
+	GameState.selected_song_path = previous_path
+	GameState.selected_song_source = previous_source
+	game.free()
 	check(OnlineMusicService.normalize_query("  The   WEEKND ") == "the weeknd", "Query normalization")
 	check(TrackMatcher.normalize_text("¡Hola Sóy Pro! (Remastered)") == "hola soy pro remastered", "Accent and punctuation normalization")
 	check(TrackMatcher.tokenize_query("Hola Soy Pro") == ["hola", "soy", "pro"], "Query tokenization")
@@ -176,6 +194,21 @@ func run() -> void:
 	await get_tree().process_frame
 	check(screen.builtin_songs_container.get_child_count() == 58, "58 builtin songs")
 	var events: Array[String] = []
+	screen._filter_catalog("")
+	check(screen.catalog.visible and screen.catalog.get_child_count() == 3, "Show both reviewed tracks before typing")
+	screen._filter_catalog("snitch")
+	check(screen.catalog.get_child_count() == 2, "Filter reviewed tracks")
+	var pending := HTTPRequest.new()
+	screen.add_child(pending)
+	screen.download = pending
+	screen._filter_catalog("monkeys")
+	check(screen.download == null and pending.is_queued_for_deletion(), "Query change cancels pending request")
+	var network_before := OnlineMusicService.http_service.network_enabled
+	OnlineMusicService.set_network_enabled(false)
+	await screen._select_verified("USUAN1400011")
+	check(screen.download == null and screen.credit.text == "Sense connexió", "Offline request blocked")
+	OnlineMusicService.set_network_enabled(network_before)
+	var source_before := GameState.selected_song_source
 	var playable_path_before := GameState.selected_song_path
 	screen.song_selected.connect(func(): events.append("song"))
 	screen.search_bar.text = "Blinding Lights"
@@ -186,7 +219,7 @@ func run() -> void:
 	var card: OnlineSongCard = screen.online_results_container.get_child(0)
 	check(not card._cover_requested, "Cover remains lazy")
 	screen._on_online_track_pressed(track)
-	check(GameState.selected_song_source == "online" and GameState.selected_online_track.id == track.id, "Online selection")
+	check(GameState.selected_song_source == source_before and GameState.selected_online_track.id == track.id, "Online selection")
 	check(GameState.selected_song_path == playable_path_before and events.is_empty(), "No fake playback or playable replacement")
 	screen._on_online_search_failed("blinding lights", "offline")
 	check(screen.online_status_label.text == "Sense connexió.", "Offline state")

@@ -292,6 +292,18 @@ func test_profile_and_screens() -> void:
 	check(SaveManager.profile.games_played > 0, "Results not persisted")
 	check(not SaveManager.profile.song_records.is_empty(), "Record not saved")
 	results.queue_free()
+	var old_source := GameState.selected_song_source
+	var old_path := GameState.selected_song_path
+	GameState.selected_song_source = "verified"
+	GameState.selected_song_path = "isrc://USUAN1400011"
+	var online_results: Control = load("res://scenes/screens/Results.tscn").instantiate()
+	add_child(online_results)
+	online_results._apply_results_once()
+	var key := SaveManager.profile.get_song_record_key(GameState.selected_song_path, GameState.difficulty)
+	check(SaveManager.profile.song_records.get(key, {}).get("times_played", 0) == 1, "Unique ISRC result")
+	online_results.queue_free()
+	GameState.selected_song_source = old_source
+	GameState.selected_song_path = old_path
 	await get_tree().process_frame
 	SaveManager.profile.add_chest()
 	check(SaveManager.profile.consume_chest(), "Chest regression")
