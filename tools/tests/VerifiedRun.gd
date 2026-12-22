@@ -6,6 +6,7 @@ var id: String
 var last_report := -1
 var paused_once := false
 const CHART_DATA := ""
+const VIDEO_TEST := false
 
 func _audit() -> bool:
 	var rows: Variant = JSON.parse_string(Marshalls.base64_to_utf8(CHART_DATA))
@@ -40,6 +41,15 @@ func _audit() -> bool:
 	return charts.size() == 2
 
 func _ready() -> void:
+	if VIDEO_TEST:
+		id = "BbY WOW"
+		var selection = load("res://scenes/screens/SongLibrary.tscn").instantiate()
+		add_child(selection)
+		selection._select_video()
+		selection.queue_free()
+		GameState.difficulty = "Normal"
+		_play()
+		return
 	if not CHART_DATA.is_empty() and not _audit():
 		push_error("CHART malformed input")
 		get_tree().quit(8)
@@ -83,6 +93,9 @@ func _ready() -> void:
 	difficulty.normal_button.pressed.emit()
 	difficulty._on_play_pressed()
 	difficulty.queue_free()
+	_play()
+
+func _play() -> void:
 	game = load("res://scenes/screens/Gameplay.tscn").instantiate()
 	game.results_requested.connect(_results)
 	game.main_menu_requested.connect(func(): get_tree().quit(4))
@@ -92,7 +105,7 @@ func _process(_delta: float) -> void:
 	if game == null or not game.is_playing:
 		return
 	var t: float = game.song_time
-	if t > 5 and not paused_once and not game._has_active_action():
+	if not VIDEO_TEST and t > 5 and not paused_once and not game._has_active_action():
 		paused_once = true
 		game._pause_game()
 		await get_tree().create_timer(0.5).timeout
@@ -122,7 +135,11 @@ func _results() -> void:
 		game.hide()
 		game.get_node("UI").hide()
 		add_child(screen)
-		var key := SaveManager.profile.get_song_record_key(GameState.selected_song_path, GameState.difficulty)
+		var identity := GameState.song_title if VIDEO_TEST else GameState.selected_song_path
+		var key := SaveManager.profile.get_song_record_key(identity, GameState.difficulty)
 		print("QA record ", key, " saved=", SaveManager.profile.song_records.has(key))
 		await get_tree().create_timer(15).timeout
-	get_tree().quit(0 if GameState.song_completed and paused_once and GameState.selected_song_path == "isrc://" + id and game.song_time >= game.song_length - 1 and GameState.score > 0 else 5)
+	var valid := GameState.selected_song_path == "youtube://ljAH6jNaApU" if VIDEO_TEST else paused_once and GameState.selected_song_path == "isrc://" + id
+	var completed: bool = GameState.song_completed and valid and game.song_time >= game.song_length - 1 and GameState.score > 0
+	print("QA completed=", completed)
+	get_tree().quit(0 if completed else 5)

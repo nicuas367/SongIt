@@ -67,6 +67,14 @@ func run() -> void:
 	GameState.selected_song_path = "isrc://USUAN1400011"
 	check(game._load_selected_audio() == null, "Missing verified audio")
 	var catalog = preload("res://scripts/music/VerifiedCatalog.gd")
+	var clock = preload("res://scripts/music/EmbeddedClock.gd")
+	var grid: Array[NoteData] = clock.make_map("Normal")
+	var replay: Array[NoteData] = clock.make_map("Normal")
+	check(not grid.is_empty() and grid.size() == replay.size(), "Embedded map reproducibility")
+	for i in grid.size():
+		check(grid[i].time >= 3 and grid[i].time < clock.LENGTH - 2, "Embedded bounds")
+		check(is_equal_approx(grid[i].time * 2, roundf(grid[i].time * 2)), "Embedded beat alignment")
+		check(grid[i].normalized_position == replay[i].normalized_position, "Repeatable positions")
 	check(catalog.decode("USUAN1400011", PackedByteArray([1, 2])) == null, "Reject corrupt recording")
 	check(catalog.decode("unknown", PackedByteArray([1])) == null, "Reject unknown ID")
 	GameState.selected_song_path = previous_path

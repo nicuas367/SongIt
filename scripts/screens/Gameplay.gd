@@ -56,6 +56,12 @@ var analysis_job: MusicAnalysisJob = null
 var is_preparing: bool = false
 var preparation_frame_shown: bool = false
 var is_counting_down: bool = false
+const VideoClock = preload("res://scripts/music/EmbeddedClock.gd")
+var video_clock: VideoClock
+var video_time := 0.0
+var video_wait := 0.0
+var video_sample := ""
+var field_top := 280.0
 
 func _ready() -> void:
 	set_process_input(true)
@@ -66,8 +72,51 @@ func _ready() -> void:
 	audio_player.finished.connect(_finish_song)
 	_prepare_game()
 	CoreScreens.gameplay(self)
+	if video_clock != null:
+		var offset := get_viewport_rect().size.y * 0.35
+		field_top += offset
+		$UI/TopBar.position.y += offset
+		pause_button.position.y += offset
+		feedback_label.text = "Prem ▶ al vídeo · Notes de SONG IT"
+
+func _sync_video(delta: float) -> void:
+	var sample := video_clock.poll()
+	video_wait += delta
+	if sample.begins_with("error:") or (video_wait > 45.0 and not sample.begins_with("clock:2:") and not sample.begins_with("clock:-1:") and not sample.begins_with("clock:5:")):
+		print("Video unavailable: ", sample.left(32))
+		_abort_audio()
+		return
+	if not sample.begins_with("clock:") or sample == video_sample:
+		return
+	video_sample = sample
+	video_wait = 0.0
+	var parts := sample.split(":")
+	if parts.size() != 4:
+		return
+	var state := parts[1].to_int()
+	var current := parts[2].to_float()
+	if state == 0:
+		_finish_song()
+		return
+	is_playing = state == 1
+	if not is_playing:
+		return
+	if absf(parts[3].to_float() - song_length) > 2.0 or current - video_time > 2.0 or current < video_time - 0.5:
+		_abort_audio()
+		return
+	if video_time == 0.0:
+		feedback_label.text = ""
+	video_time = current
+	song_time = maxf(0, current + timing_offset_seconds)
+	progress_bar.value = current / song_length
+	_spawn_due_notes()
+	_update_active_notes()
 
 func _process(_delta: float) -> void:
+	if video_clock != null:
+		if not is_paused and not is_game_over:
+			_sync_video(_delta)
+		return
 	if is_preparing:
 		if is_counting_down:
 			return
@@ -242,6 +291,15 @@ func _prepare_game() -> void:
 	_load_equipped_note_color()
 	progress_bar.value = 0.0
 	song_info_label.text = GameState.song_title + " · " + GameState.difficulty
+	if GameState.selected_song_source == "embedded" and GameState.selected_song_path == VideoClock.PATH and Engine.has_singleton("AndroidRuntime"):
+		song_length = VideoClock.LENGTH
+		_apply_difficulty_settings()
+		_update_ui()
+		song_map = VideoClock.make_map(GameState.difficulty)
+		print("SONG IT video map ", song_map.size())
+		video_clock = VideoClock.new()
+		video_clock.open(int(DisplayServer.window_get_size().y * 0.34))
+		return
 	_load_audio()
 	if not has_audio:
 		_abort_audio()
@@ -294,6 +352,8 @@ func _generate_song_map(analysis: AudioAnalysisResult = null) -> void:
 	print("Notes generades: ", song_map.size())
 
 func _exit_tree() -> void:
+	if video_clock != null:
+		video_clock.close()
 	if analysis_job != null:
 		analysis_job.cancel()
 
@@ -374,13 +434,13 @@ func _spawn_note(note_data: NoteData) -> void:
 	var margin_x: float = 120.0
 	var spawn_position: Vector2 = Vector2(
 		lerpf(margin_x, viewport_size.x - margin_x, note_data.normalized_position.x),
-		lerpf(280.0, viewport_size.y - 240.0, note_data.normalized_position.y)
+		lerpf(field_top, viewport_size.y - 240.0, note_data.normalized_position.y)
 	)
 	var drag_end_position: Vector2 = Vector2.ZERO
 	if note_data.note_type == "drag":
 		drag_end_position = Vector2(
 			lerpf(margin_x, viewport_size.x - margin_x, note_data.drag_end_position.x),
-			lerpf(280.0, viewport_size.y - 240.0, note_data.drag_end_position.y)
+			lerpf(field_top, viewport_size.y - 240.0, note_data.drag_end_position.y)
 		)
 	note.setup(
 		note_data.time,
@@ -627,6 +687,8 @@ func _pause_game(force: bool = false) -> void:
 		return
 	if not force and _has_active_action():
 		return
+	if video_clock != null:
+		video_clock.pause()
 	is_paused = true
 	is_playing = false
 	_cancel_active_drag()
@@ -645,7 +707,13 @@ func _resume_game() -> void:
 		audio_player.stream_paused = false
 	pause_overlay.visible = false
 	pause_button.text = "Pausa"
-	_show_feedback("Go")
+	if video_clock != null:
+		is_playing = false
+		video_wait = 0.0
+		video_sample = ""
+		_show_feedback("Prem ▶ al vídeo")
+	else:
+		_show_feedback("Go")
 
 func _on_pause_pressed() -> void:
 	if is_paused:

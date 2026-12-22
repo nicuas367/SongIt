@@ -447,6 +447,15 @@ func _process(_delta: float) -> void:
 
 func _setup_catalog() -> void:
 	var parent := search_bar.get_parent()
+	if Engine.has_singleton("AndroidRuntime") and ProjectSettings.get_setting("songit/video_player", false):
+		var video := Button.new()
+		parent.add_child(video)
+		parent.move_child(video, search_bar.get_index() + 1)
+		SongItTheme.button(video, true, 92)
+		video.text = "YouTube · BbY WOW · Prova 120 BPM"
+		video.pressed.connect(_select_video)
+		search_bar.text_changed.connect(func(query: String):
+			video.visible = "BbY WOW KAROL G Judeline rusowsky".containsn(query.strip_edges()))
 	parent.add_child(catalog)
 	parent.move_child(catalog, search_bar.get_index() + 1)
 	catalog.add_child(credit)
@@ -454,6 +463,13 @@ func _setup_catalog() -> void:
 	credit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	search_bar.text_changed.connect(_filter_catalog)
 	_filter_catalog("")
+
+func _select_video() -> void:
+	const Clock = preload("res://scripts/music/EmbeddedClock.gd")
+	_filter_catalog(search_bar.text)
+	GameState.selected_song_source = "embedded"
+	_select_song(Clock.TITLE, Clock.PATH)
+	song_selected.emit()
 
 func _filter_catalog(query: String) -> void:
 	if is_instance_valid(download):

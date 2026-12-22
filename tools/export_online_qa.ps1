@@ -2,7 +2,9 @@ param(
     [Parameter(Mandatory)][string]$GodotPath,
     [Parameter(Mandatory)][string]$OutputDirectory,
     [ValidatePattern('^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$')][string]$AutoTrack,
-    [string]$ChartData
+    [string]$ChartData,
+    [switch]$VideoTest,
+    [switch]$VideoPlayer
 )
 $ErrorActionPreference = 'Stop'
 if ($ChartData -and !$AutoTrack) { throw 'ChartData requires a QA control track.' }
@@ -24,8 +26,10 @@ $main = "$stage/scripts/Main.gd"
 Set-Content $main ((Get-Content $main -Raw).Replace('call_deferred("_show_initial_screen")','call_deferred("show_song_library")')) -Encoding utf8
 $library = "$stage/scripts/screens/SongLibrary.gd"
 Set-Content $library ((Get-Content $library -Raw).Replace("CoreScreens.library(self)", "CoreScreens.library(self)`n`ttest_song_button.hide()")) -Encoding utf8
-if ($AutoTrack) {
+if ($AutoTrack -or $VideoTest) {
+    if ($VideoTest -and ($AutoTrack -or $ChartData)) { throw 'Choose one test mode.' }
     $runner = Get-Content "$PSScriptRoot/tests/VerifiedRun.gd" -Raw
+    if ($VideoTest) { $runner = $runner.Replace('const VIDEO_TEST := false','const VIDEO_TEST := true') }
     $runner = $runner.Replace('var args := OS.get_cmdline_user_args()', ('var args := ["' + $AutoTrack + '", "--detail"]'))
     if ($ChartData) {
         $encoded = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path $ChartData).Path))
@@ -36,13 +40,20 @@ if ($AutoTrack) {
     Set-Content "$stage/scenes/VerifiedRun.tscn" $scene -Encoding utf8
     $project = "$stage/project.godot"
     Set-Content $project ((Get-Content $project -Raw).Replace('res://scenes/Main.tscn','res://scenes/VerifiedRun.tscn')) -Encoding utf8
-    Set-Content $preset ($cfg.Replace('com.songit.onlineqa','com.songit.autotest').Replace('Song it QA','Song it Auto')) -Encoding utf8
+    $package = if ($VideoTest) { 'com.songit.videoqa' } else { 'com.songit.autotest' }
+    Set-Content $preset ($cfg.Replace('com.songit.onlineqa',$package).Replace('Song it QA','Song it Auto')) -Encoding utf8
 }
 $apk = Join-Path $out 'SongIt-online-QA.apk'
+if ($VideoTest -or $VideoPlayer) {
+    Add-Content "$stage/project.godot" "`n[songit]`nvideo_player=true"
+}
 & $engine --headless --path $stage --import
 if ($LASTEXITCODE) { throw 'Godot import failed' }
 & $engine --headless --path $stage --export-debug Android $apk
 if ($LASTEXITCODE) { throw 'Godot export failed' }
+if ($VideoTest -or $VideoPlayer) {
+    & "$PSScriptRoot/video/package.ps1" -Apk $apk
+}
 $archive = [IO.Compression.ZipFile]::OpenRead($apk)
 try {
     if ($archive.Entries.FullName -match '(?i)assets/audio/|\.(mp3|wav|ogg|keystore|jks|pem|p12)$') { throw 'Unexpected audio or key in APK' }
