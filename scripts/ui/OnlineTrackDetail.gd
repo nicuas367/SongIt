@@ -3,6 +3,7 @@ extends Control
 
 signal closed
 signal recording_requested(id: String)
+signal personal_file_requested
 const Catalog = preload("res://scripts/music/VerifiedCatalog.gd")
 @onready var cover: TextureRect = $Backdrop/Center/Panel/Content/Cover
 @onready var title_label: Label = $Backdrop/Center/Panel/Content/TitleLabel
@@ -29,6 +30,12 @@ func _ready() -> void:
 	SongItTheme.button_icon(close_button, "system/back.svg", 32)
 	close_button.pressed.connect(hide_detail)
 	prepare_button.pressed.connect(_on_prepare_pressed)
+	var personal := Button.new()
+	prepare_button.get_parent().add_child(personal)
+	personal.get_parent().move_child(personal, close_button.get_index())
+	SongItTheme.button(personal, false, 96)
+	personal.text = "Juga amb un fitxer propi"
+	personal.pressed.connect(func(): personal_file_requested.emit())
 	OnlineMusicService.cover_cache.cover_ready.connect(_on_cover_ready)
 
 func show_track(value: OnlineTrack) -> void:

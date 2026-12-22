@@ -32,7 +32,6 @@ func _select_difficulty(value: String) -> void:
 func _on_play_pressed() -> void:
 	GameState.difficulty = selected_difficulty
 	print("Dificultat seleccionada: ", GameState.difficulty)
-	print("Cançó actual: ", GameState.song_title)
 	difficulty_selected.emit()
 
 func _on_practice_pressed() -> void:

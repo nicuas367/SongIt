@@ -250,6 +250,16 @@ func run() -> void:
 	screen.search_bar.text = ""
 	screen._on_search_text_changed("")
 	check(screen.builtin_songs_container.visible and not screen.online_results.visible, "Return to library")
+	screen._on_online_track_pressed(track)
+	screen.personal_selection = true
+	screen._on_file_selected("user://missing-private-file.mp3")
+	check(events.is_empty() and not screen.personal_selection and screen.online_track_detail.visible, "Unusable personal file preserves detail")
+	check(screen._local_file_title("content://provider/document/primary%3ADownload%2FMy%20Song.mp3") == "My Song.mp3", "Hide Android document directories")
+	var prior_recent := JSON.stringify(SaveManager.profile.recent_songs)
+	screen.personal_selection = true
+	screen._on_file_selected("res://assets/audio/songs/test_song.ogg")
+	check(events.size() == 1 and GameState.selected_song_source == "local" and GameState.selected_online_track == null, "Private selection enters local mode only")
+	check(GameState.song_title == "test_song.ogg" and JSON.stringify(SaveManager.profile.recent_songs) == prior_recent, "No false track credit or recent entry")
 	screen.queue_free()
 	OnlineMusicService.set_network_enabled(true)
 	OnlineMusicService.restore_default_providers()

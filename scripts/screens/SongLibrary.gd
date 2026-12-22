@@ -37,6 +37,7 @@ signal settings_requested
 @onready var online_track_detail: OnlineTrackDetail = $OnlineTrackDetail
 
 const BUILTIN_SONGS_MANIFEST_PATH := "res://assets/audio/songs/songs_manifest.json"
+var personal_selection := false
 
 func _ready() -> void:
 	test_song_button.pressed.connect(_on_test_song_pressed)
@@ -44,6 +45,10 @@ func _ready() -> void:
 	refresh_library_button.pressed.connect(_on_refresh_library_pressed)
 	back_to_home_button.pressed.connect(_on_home_pressed)
 	file_dialog.file_selected.connect(_on_file_selected)
+	file_dialog.canceled.connect(func(): personal_selection = false)
+	if OS.has_feature("android"):
+		file_dialog.use_native_dialog = true
+		file_dialog.filters = PackedStringArray(["*.mp3,*.ogg,*.wav;Àudio;audio/mpeg,audio/ogg,audio/wav,audio/x-wav"])
 	music_nav_button.pressed.connect(_on_music_pressed)
 	home_nav_button.pressed.connect(_on_home_pressed)
 	profile_nav_button.pressed.connect(_on_profile_pressed)
@@ -62,6 +67,7 @@ func _ready() -> void:
 	CoreScreens.library(self)
 	_setup_catalog()
 	online_track_detail.recording_requested.connect(_load_matching_recording)
+	online_track_detail.personal_file_requested.connect(_on_personal_file_requested)
 	get_node("ContentScroll").get_v_scroll_bar().value_changed.connect(_on_library_scrolled)
 	_show_library_content()
 
@@ -230,16 +236,36 @@ func _on_test_song_pressed() -> void:
 	song_selected.emit()
 
 func _on_import_song_pressed() -> void:
+	personal_selection = false
 	file_dialog.popup_centered_ratio(0.8)
 
+func _on_personal_file_requested() -> void:
+	personal_selection = true
+	file_dialog.popup_centered_ratio(0.8)
+
+func _local_file_title(path: String) -> String:
+	var filename := path.get_file()
+	return filename.uri_decode().get_file() if path.begins_with("content://") else filename
+
 func _on_file_selected(path: String) -> void:
+	var personal := personal_selection
+	personal_selection = false
+	if personal:
+		if not _is_supported_audio_file(path.get_file()) or not FileAccess.file_exists(path):
+			online_track_detail.info_label.text = "Tria un MP3, WAV o OGG accessible."
+			return
+		# A personal file is not proof of the identity or license of a search result.
+		online_track_detail.hide_detail()
+		GameState.selected_song_source = "local"
+		_select_song(_local_file_title(path), path)
+		song_selected.emit()
+		return
 	GameState.selected_song_source = "local"
-	var title: String = path.get_file()
+	var title: String = _local_file_title(path)
 	_select_song(title, path)
 	var cover_path: String = AudioMetadataExtractor.extract_cover_to_cache(path)
 	_save_selected_song_to_recent(cover_path)
 	_refresh_recent_songs()
-	print("Canco seleccionada: ", GameState.selected_song_path)
 	song_selected.emit()
 
 func _on_builtin_song_pressed(song_data: Dictionary) -> void:
@@ -256,7 +282,6 @@ func _on_builtin_song_pressed(song_data: Dictionary) -> void:
 	GameState.selected_song_source = "builtin"
 	_save_selected_song_to_recent(cover_path)
 	_refresh_recent_songs()
-	print("Canco seleccionada: ", GameState.selected_song_path)
 	song_selected.emit()
 
 func _save_selected_song_to_recent(cover_path: String = "") -> void:
@@ -274,7 +299,6 @@ func _on_recent_song_pressed(song_data: Dictionary) -> void:
 		return
 	_select_song(title, path)
 	GameState.selected_song_source = "builtin" if path.begins_with("res://") else "local"
-	print("Canco seleccionada: ", GameState.selected_song_path)
 	song_selected.emit()
 
 func _on_music_pressed() -> void:
