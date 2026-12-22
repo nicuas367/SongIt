@@ -9,6 +9,15 @@ const TRACKS := {
 	"USUAN1100772": ["Sneaky Snitch", "db1710333d68a215277f77e4e17e1a64bf4ed38f87c70f8d0f56b16b6aa4f884", 137],
 }
 const BASE := "https://incompetech.com/music/royalty-free/mp3-royaltyfree/"
+const CACHE := "user://verified_audio/"
+
+static func cached(id: String) -> AudioStreamMP3:
+	if not TRACKS.has(id) or not FileAccess.file_exists(CACHE + id):
+		return null
+	var file := FileAccess.open(CACHE + id, FileAccess.READ)
+	if file == null or file.get_length() > 10000000:
+		return null
+	return decode(id, file.get_buffer(file.get_length()))
 
 static func decode(id: String, data: PackedByteArray) -> AudioStreamMP3:
 	if not TRACKS.has(id) or data.is_empty():
@@ -37,25 +46,41 @@ static func fetch(request: HTTPRequest, id: String) -> AudioStreamMP3:
 	var response: Array = await request.request_completed
 	if response[0] != HTTPRequest.RESULT_SUCCESS or response[1] != 200:
 		return null
-	return decode(id, response[3])
+	var stream := decode(id, response[3])
+	if stream != null and DirAccess.make_dir_recursive_absolute(CACHE) == OK:
+		var file := FileAccess.open(CACHE + id, FileAccess.WRITE)
+		if file != null:
+			file.store_buffer(response[3])
+	return stream
+
+static func sources() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for id: String in TRACKS:
+		result.append({"provider": "incompetech", "isrc": id, "title": TRACKS[id][0],
+			"artist": "Kevin MacLeod", "duration_seconds": TRACKS[id][2]})
+	return result
 
 # Discovery results are hints. Only an independently reviewed catalog entry can supply audio.
 static func match_recording(track: OnlineTrack) -> String:
 	if track == null or not is_finite(track.duration_seconds) or track.duration_seconds <= 0.0:
 		return ""
-	if track.get_display_artist().strip_edges().to_lower() != "kevin macleod":
+	var artist := track.get_display_artist().strip_edges().to_lower().trim_suffix(" - topic")
+	if artist != "kevin macleod":
 		return ""
-	var supplied := track.isrc.strip_edges().to_upper()
+	var query := OnlineTrack.new()
+	query.artist = artist
+	query.duration_seconds = track.duration_seconds
+	query.isrc = track.isrc
+	query.title = track.title.strip_edges().to_lower()
+	for suffix in [" (official audio)", " [official audio]", " (audio oficial)"]:
+		if query.title.ends_with(suffix):
+			query.title = query.title.trim_suffix(suffix).strip_edges()
+			break
 	var found := ""
-	for id: String in TRACKS:
-		var record: Array = TRACKS[id]
-		if not supplied.is_empty() and supplied != id:
-			continue
-		if track.title.strip_edges().to_lower() != str(record[0]).to_lower():
-			continue
-		if absf(track.duration_seconds - float(record[2])) > 2.0:
+	for item in TrackMatcher.ranked_recordings(query, sources()):
+		if query.title != str(item.title).to_lower():
 			continue
 		if not found.is_empty():
 			return ""
-		found = id
+		found = item.isrc
 	return found

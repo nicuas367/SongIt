@@ -1,9 +1,11 @@
 param(
     [Parameter(Mandatory)][string]$GodotPath,
     [Parameter(Mandatory)][string]$OutputDirectory,
-    [ValidatePattern('^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$')][string]$AutoTrack
+    [ValidatePattern('^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$')][string]$AutoTrack,
+    [string]$ChartData
 )
 $ErrorActionPreference = 'Stop'
+if ($ChartData -and !$AutoTrack) { throw 'ChartData requires a QA control track.' }
 $root = Split-Path $PSScriptRoot -Parent
 $engine = (Resolve-Path $GodotPath).Path
 $out = (New-Item -ItemType Directory -Force $OutputDirectory).FullName
@@ -24,7 +26,11 @@ $library = "$stage/scripts/screens/SongLibrary.gd"
 Set-Content $library ((Get-Content $library -Raw).Replace("CoreScreens.library(self)", "CoreScreens.library(self)`n`ttest_song_button.hide()")) -Encoding utf8
 if ($AutoTrack) {
     $runner = Get-Content "$PSScriptRoot/tests/VerifiedRun.gd" -Raw
-    $runner = $runner.Replace('var args := OS.get_cmdline_user_args()', ('var args := ["' + $AutoTrack + '"]'))
+    $runner = $runner.Replace('var args := OS.get_cmdline_user_args()', ('var args := ["' + $AutoTrack + '", "--detail"]'))
+    if ($ChartData) {
+        $encoded = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path $ChartData).Path))
+        $runner = $runner.Replace('const CHART_DATA := ""', ('const CHART_DATA := "' + $encoded + '"'))
+    }
     Set-Content "$stage/scripts/VerifiedRun.gd" $runner -Encoding utf8
     $scene = (Get-Content "$PSScriptRoot/tests/VerifiedRun.tscn" -Raw).Replace('res://tools/tests/', 'res://scripts/')
     Set-Content "$stage/scenes/VerifiedRun.tscn" $scene -Encoding utf8

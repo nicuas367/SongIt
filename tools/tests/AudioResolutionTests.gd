@@ -38,6 +38,15 @@ func _run() -> void:
 	track.title = "Song"
 	track.artist = "Artist"
 	track.duration_seconds = 200.0
+	var exact := {"title":"Song", "artist":"Artist", "duration_seconds":200}
+	check(TrackMatcher.score_audio_match(track, exact) == 235, "Absent IDs never boost confidence")
+	var other := exact.duplicate()
+	other.isrc = "USUAN1500076"
+	track.isrc = "USUAN1200040"
+	check(TrackMatcher.ranked_recordings(track, [other, exact]).size() == 1, "Exclude conflicting ISRC")
+	track.isrc = ""
+	other.duration_seconds = 30
+	check(TrackMatcher.ranked_recordings(track, [other]).is_empty(), "Exclude preview")
 	track.source_ids.youtube = "dead"
 	var plugin := YouTubeAudioSourcePlugin.new()
 	plugin.initialize()
@@ -50,6 +59,13 @@ func _run() -> void:
 	check(fake.search_count == 1, "stop searching after successful candidate")
 	check(not JSON.stringify(plugin.match_cache.get_match(track, plugin.id)).contains("secret"), "cache excludes stream URLs")
 	check(plugin.match_cache.CACHE_VERSION == 2, "cache version")
+	plugin.match_cache.put(track, "another", {"source_id": "different"}, 210)
+	check(plugin.match_cache.get_match(track, plugin.id).candidate.source_id == "good", "Keep provider matches separate")
+	plugin.match_cache.invalidate(track, "another")
+	check(not plugin.match_cache.get_match(track, plugin.id).is_empty(), "Invalidation is provider-specific")
+	track.duration_seconds = 245
+	check(plugin.match_cache.get_match(track, plugin.id).is_empty(), "Avoid reusing another edit")
+	track.duration_seconds = 200
 	var disk_cache := AudioMatchCache.new()
 	disk_cache.cache_path = "user://audio_match_test_" + str(Time.get_ticks_usec()) + "/"
 	disk_cache.put(track, plugin.id, {"source_id": "good", "stream_url": "secret", "headers": {"token": "secret"}}, 200.0)

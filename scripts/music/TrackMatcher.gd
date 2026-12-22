@@ -60,6 +60,8 @@ static func score_audio_match(track: OnlineTrack, candidate: Dictionary) -> floa
 	var wanted_title := normalize_text(track.title)
 	var wanted_artist := normalize_text(track.get_display_artist())
 	var score := 0.0
+	if title.is_empty() or wanted_title.is_empty() or artist.is_empty() or wanted_artist.is_empty():
+		return -INF
 	if title == wanted_title: score += 120.0
 	elif token_similarity(title, wanted_title) >= 0.7: score += 80.0
 	else: score -= 100.0
@@ -77,11 +79,35 @@ static func score_audio_match(track: OnlineTrack, candidate: Dictionary) -> floa
 	if bool(candidate.get("topic", false)): score += 25.0
 	var raw := " " + normalize_text(str(candidate.get("raw_title", title))) + " "
 	if raw.contains("official audio"): score += 20.0
-	if str(track.source_ids.get("youtube", "")) == str(candidate.get("source_id", "")): score += 35.0
-	if not track.isrc.is_empty() and track.isrc == str(candidate.get("isrc", "")): score += 50.0
+	var video_id := str(track.source_ids.get("youtube", ""))
+	if not video_id.is_empty() and candidate.get("provider", "youtube") in ["youtube", "youtube_audio"] and video_id == str(candidate.get("source_id", "")):
+		score += 35.0
+	var code := str(candidate.get("isrc", "")).strip_edges().to_upper()
+	if not track.isrc.strip_edges().is_empty() and not code.is_empty():
+		if track.isrc.strip_edges().to_upper() != code:
+			return -INF
+		score += 50.0
 	var penalties := {"live": 40, "karaoke": 60, "cover": 55, "slowed": 45, "sped up": 45, "nightcore": 55,
 		"reaction": 100, "1 hour": 100, "instrumental": 35, "extended": 30, "reverb": 30}
 	for word: String in penalties:
 		if raw.contains(" " + word + " ") and not (" " + wanted_title + " ").contains(" " + word + " "):
 			score -= float(penalties[word])
 	return score
+
+# Rank discovery candidates separately from permission to play the recording.
+static func ranked_recordings(track: OnlineTrack, candidates: Array) -> Array[Dictionary]:
+	var ranked: Array[Dictionary] = []
+	if track == null or not is_finite(track.duration_seconds) or track.duration_seconds <= 0:
+		return ranked
+	for candidate: Dictionary in candidates:
+		var duration := float(candidate.get("duration_seconds", 0))
+		if not is_finite(duration) or duration <= 0 or absf(duration - track.duration_seconds) > 2:
+			continue
+		var score := score_audio_match(track, candidate)
+		if score < 200:
+			continue
+		var item := candidate.duplicate()
+		item.match_score = score
+		ranked.append(item)
+	ranked.sort_custom(func(a, b): return a.match_score > b.match_score)
+	return ranked

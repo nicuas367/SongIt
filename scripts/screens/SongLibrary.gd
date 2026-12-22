@@ -429,6 +429,7 @@ func _on_online_track_pressed(track: OnlineTrack) -> void:
 const Catalog = preload("res://scripts/music/VerifiedCatalog.gd")
 var catalog := VBoxContainer.new()
 var download: HTTPRequest
+var use_verified_cache := true
 var credit := Label.new()
 var loading_title := ""
 var last_percent := -1
@@ -479,6 +480,10 @@ func _select_verified(id: String) -> void:
 	if is_instance_valid(download):
 		_filter_catalog(search_bar.text)
 		return
+	var local := Catalog.cached(id) if use_verified_cache else null
+	if local != null:
+		_start_verified(id, local)
+		return
 	if not OnlineMusicService.http_service.network_enabled:
 		credit.text = "Sense connexió"
 		return
@@ -496,6 +501,9 @@ func _select_verified(id: String) -> void:
 	if stream == null:
 		credit.text += "\nNo s’ha pogut verificar l’àudio. Torna-ho a provar."
 		return
+	_start_verified(id, stream)
+
+func _start_verified(id: String, stream: AudioStreamMP3) -> void:
 	GameState.selected_online_track = null
 	GameState.selected_song_source = "verified"
 	GameState.selected_song_path = "isrc://" + id

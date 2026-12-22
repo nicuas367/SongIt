@@ -110,6 +110,10 @@ func run() -> void:
 	check(MusicBrainzMetadataProvider.new().filter_and_sort(variants).size() == 2, "Keep distinct recordings in provider")
 	var candidate := _track("Pixelland", "Kevin MacLeod", "itunes", 234.0)
 	check(catalog.match_recording(candidate) == "USUAN1500076", "Exact source match")
+	var decorated := _track("Pixelland (Official Audio)", "Kevin MacLeod - Topic", "youtube", 234)
+	check(catalog.match_recording(decorated) == "USUAN1500076", "Match an official audio title and Topic channel")
+	decorated.title = "Pixelland (Remix) [Official Audio]"
+	check(catalog.match_recording(decorated).is_empty(), "Keep alternate version labels")
 	candidate.isrc = "USUAN1500029"
 	check(catalog.match_recording(candidate).is_empty(), "Reject other recording")
 	candidate.isrc = "USUAN1500076"
@@ -205,6 +209,7 @@ func run() -> void:
 	check(is_equal_approx(screen_search_debounce(), 0.5), "500 ms debounce")
 	OnlineMusicService.set_network_enabled(false)
 	var screen: Control = load("res://scenes/screens/SongLibrary.tscn").instantiate()
+	screen.use_verified_cache = false
 	add_child(screen)
 	await get_tree().process_frame
 	check(screen.builtin_songs_container.get_child_count() == 58, "58 builtin songs")

@@ -5,8 +5,45 @@ var game
 var id: String
 var last_report := -1
 var paused_once := false
+const CHART_DATA := ""
+
+func _audit() -> bool:
+	var rows: Variant = JSON.parse_string(Marshalls.base64_to_utf8(CHART_DATA))
+	if not rows is Array or rows.size() != 100:
+		return false
+	var charts := {}
+	var ids := {}
+	for row: Dictionary in rows:
+		if not charts.has(row.chart):
+			charts[row.chart] = {"ranks": {}, "matches": 0, "verified": 0}
+		var stats: Dictionary = charts[row.chart]
+		if int(row.rank) not in range(1, 51) or stats.ranks.has(row.rank) or row.id in stats.ranks.values():
+			return false
+		stats.ranks[row.rank] = row.id
+		ids[row.id] = true
+		var track := OnlineTrack.new()
+		track.id = row.id
+		track.title = row.title
+		track.artist = row.artist
+		track.duration_seconds = row.seconds
+		var ranked := TrackMatcher.ranked_recordings(track, row.candidates)
+		if not ranked.is_empty():
+			stats.matches += 1
+		var source := Catalog.match_recording(track)
+		if not source.is_empty():
+			stats.verified += 1
+			print("CHART source ", row.chart, " #", row.rank, " ", source)
+	for chart in charts:
+		var stats: Dictionary = charts[chart]
+		print("CHART ", chart, " rows=", stats.ranks.size(), " metadata=", stats.matches, " verified=", stats.verified)
+	print("CHART unique=", ids.size())
+	return charts.size() == 2
 
 func _ready() -> void:
+	if not CHART_DATA.is_empty() and not _audit():
+		push_error("CHART malformed input")
+		get_tree().quit(8)
+		return
 	get_tree().create_timer(480).timeout.connect(func(): get_tree().quit(9))
 	var args := OS.get_cmdline_user_args()
 	if args.is_empty() or not Catalog.TRACKS.has(args[0]):
@@ -35,6 +72,11 @@ func _ready() -> void:
 		print(library.credit.text)
 		get_tree().quit(3)
 		return
+	if Catalog.cached(id) == null:
+		push_error("QA cache failed integrity check")
+		get_tree().quit(10)
+		return
+	print("QA verified cache ", id)
 	library.queue_free()
 	var difficulty = load("res://scenes/screens/DifficultySelect.tscn").instantiate()
 	add_child(difficulty)
