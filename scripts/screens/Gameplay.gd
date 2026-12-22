@@ -95,13 +95,18 @@ func _sync_video(delta: float) -> void:
 		return
 	var state := parts[1].to_int()
 	var current := parts[2].to_float()
+	var duration := parts[3].to_float()
 	if state == 0:
+		if absf(duration - song_length) > 2.0 or video_time < duration - 1.0 or note_index < song_map.size():
+			_abort_audio()
+			return
+		song_length = duration
 		_finish_song()
 		return
 	is_playing = state == 1
 	if not is_playing:
 		return
-	if absf(parts[3].to_float() - song_length) > 2.0 or current - video_time > 2.0 or current < video_time - 0.5:
+	if absf(duration - song_length) > 2.0 or current - video_time > 2.0 or current < video_time - 0.5:
 		_abort_audio()
 		return
 	if video_time == 0.0:
@@ -291,14 +296,22 @@ func _prepare_game() -> void:
 	_load_equipped_note_color()
 	progress_bar.value = 0.0
 	song_info_label.text = GameState.song_title + " · " + GameState.difficulty
-	if GameState.selected_song_source == "embedded" and GameState.selected_song_path == VideoClock.PATH and Engine.has_singleton("AndroidRuntime"):
-		song_length = VideoClock.LENGTH
+	if GameState.selected_song_source == "embedded" and Engine.has_singleton("AndroidRuntime"):
+		var path := GameState.selected_song_path
+		var track := VideoClock.recording(path)
+		if track.is_empty():
+			_abort_audio()
+			return
+		song_length = track.seconds
 		_apply_difficulty_settings()
 		_update_ui()
-		song_map = VideoClock.make_map(GameState.difficulty)
+		song_map = VideoClock.make_map(GameState.difficulty, path)
+		if song_map.is_empty():
+			_abort_audio()
+			return
 		print("SONG IT video map ", song_map.size())
 		video_clock = VideoClock.new()
-		video_clock.open(int(DisplayServer.window_get_size().y * 0.34))
+		video_clock.open(int(DisplayServer.window_get_size().y * 0.34), path)
 		return
 	_load_audio()
 	if not has_audio:
@@ -325,6 +338,9 @@ func _load_timing_offset() -> void:
 		timing_offset_seconds = SaveManager.profile.get_audio_offset_seconds()
 
 func _abort_audio() -> void:
+	if video_clock != null:
+		video_clock.close()
+		print("Video interrupted at ", video_time, " of ", song_length, " sample=", video_sample.left(60))
 	is_preparing = false
 	is_playing = false
 	is_game_over = true
@@ -647,6 +663,8 @@ func _animate_lives_loss() -> void:
 func _game_over() -> void:
 	if is_game_over:
 		return
+	if video_clock != null:
+		video_clock.close()
 	GameState.song_completed = false
 	is_game_over = true
 	is_playing = false
@@ -663,6 +681,8 @@ func _finish_song() -> void:
 	if is_game_over:
 		return
 	GameState.song_completed = true
+	if video_clock != null:
+		video_clock.close()
 	is_game_over = true
 	is_playing = false
 	_clear_active_notes()

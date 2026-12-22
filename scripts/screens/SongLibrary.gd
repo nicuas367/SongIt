@@ -428,6 +428,10 @@ func _on_online_track_pressed(track: OnlineTrack) -> void:
 
 const Catalog = preload("res://scripts/music/VerifiedCatalog.gd")
 var catalog := VBoxContainer.new()
+const Clock = preload("res://scripts/music/EmbeddedClock.gd")
+var chart_panel: VBoxContainer
+var chart_rows: VBoxContainer
+var active_chart := -1
 var download: HTTPRequest
 var use_verified_cache := true
 var credit := Label.new()
@@ -448,27 +452,77 @@ func _process(_delta: float) -> void:
 func _setup_catalog() -> void:
 	var parent := search_bar.get_parent()
 	if Engine.has_singleton("AndroidRuntime") and ProjectSettings.get_setting("songit/video_player", false):
-		var video := Button.new()
-		parent.add_child(video)
-		parent.move_child(video, search_bar.get_index() + 1)
-		SongItTheme.button(video, true, 92)
-		video.text = "YouTube · BbY WOW · Prova 120 BPM"
-		video.pressed.connect(_select_video)
-		search_bar.text_changed.connect(func(query: String):
-			video.visible = "BbY WOW KAROL G Judeline rusowsky".containsn(query.strip_edges()))
+		_setup_charts(parent)
 	parent.add_child(catalog)
-	parent.move_child(catalog, search_bar.get_index() + 1)
+	parent.move_child(catalog, search_bar.get_index() + (2 if is_instance_valid(chart_panel) else 1))
 	catalog.add_child(credit)
 	SongItTheme.label(credit, 24)
 	credit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	search_bar.text_changed.connect(_filter_catalog)
 	_filter_catalog("")
 
-func _select_video() -> void:
-	const Clock = preload("res://scripts/music/EmbeddedClock.gd")
+func _setup_charts(parent: Control) -> void:
+	chart_panel = VBoxContainer.new()
+	chart_rows = VBoxContainer.new()
+	parent.add_child(chart_panel)
+	parent.move_child(chart_panel, search_bar.get_index() + 1)
+	chart_panel.add_theme_constant_override("separation", 14)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 12)
+	chart_panel.add_child(tabs)
+	for index in 2:
+		var tab := Button.new()
+		tabs.add_child(tab)
+		SongItTheme.button(tab, true, 92)
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.text = ["Top 50 · Mundial", "Top 50 · Espanya"][index]
+		tab.pressed.connect(_open_chart.bind(index))
+	chart_panel.add_child(chart_rows)
+	chart_rows.add_theme_constant_override("separation", 10)
+	search_bar.text_changed.connect(_refresh_chart)
+
+func _open_chart(index: int) -> void:
+	active_chart = -1 if active_chart == index else index
+	_refresh_chart(search_bar.text)
+	get_node("ContentScroll").scroll_vertical = 0
+
+func _refresh_chart(query: String) -> void:
+	for child in chart_rows.get_children():
+		chart_rows.remove_child(child)
+		child.queue_free()
+	var term := TrackMatcher.normalize_text(query)
+	if active_chart < 0 and term.length() < 2:
+		return
+	var ids: Array = Clock.Charts.SPAIN if active_chart == 1 else Clock.Charts.WORLD
+	if active_chart < 0:
+		ids = Clock.Charts.TRACKS.keys()
+	var header := Label.new()
+	chart_rows.add_child(header)
+	SongItTheme.label(header, 24)
+	header.text = ["Mundial", "Espanya", "Tots dos Top 50"][active_chart if active_chart >= 0 else 2] + " · 22/12/2026 · YouTube · En proves"
+	for i in ids.size():
+		var track: Dictionary = Clock.Charts.TRACKS[ids[i]]
+		if not term.is_empty() and not TrackMatcher.normalize_text(track.title + " " + track.artist).contains(term):
+			continue
+		var button := Button.new()
+		chart_rows.add_child(button)
+		SongItTheme.button(button, false, 116)
+		button.clip_text = true
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		button.text = (("%02d   " % (i + 1)) if active_chart >= 0 else "") + track.title + "\n" + track.artist + " · " + str(track.bpm) + " BPM"
+		button.disabled = track.bpm <= 0
+		button.pressed.connect(_select_video.bind(ids[i]))
+	if chart_rows.get_child_count() == 1:
+		header.text += " · Cap resultat"
+
+func _select_video(video: String) -> void:
+	var track := Clock.recording(Clock.PREFIX + video)
+	if track.is_empty() or track.bpm <= 0:
+		return
+	search_debounce_timer.stop()
 	_filter_catalog(search_bar.text)
 	GameState.selected_song_source = "embedded"
-	_select_song(Clock.TITLE, Clock.PATH)
+	_select_song(track.title + " · " + track.artist, Clock.PREFIX + video)
 	song_selected.emit()
 
 func _filter_catalog(query: String) -> void:

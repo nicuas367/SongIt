@@ -4,6 +4,7 @@ param(
     [ValidatePattern('^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$')][string]$AutoTrack,
     [string]$ChartData,
     [switch]$VideoTest,
+    [ValidatePattern('^[a-zA-Z0-9_-]{11}$')][string]$VideoId = 'ljAH6jNaApU',
     [switch]$VideoPlayer
 )
 $ErrorActionPreference = 'Stop'
@@ -30,6 +31,7 @@ if ($AutoTrack -or $VideoTest) {
     if ($VideoTest -and ($AutoTrack -or $ChartData)) { throw 'Choose one test mode.' }
     $runner = Get-Content "$PSScriptRoot/tests/VerifiedRun.gd" -Raw
     if ($VideoTest) { $runner = $runner.Replace('const VIDEO_TEST := false','const VIDEO_TEST := true') }
+    if ($VideoTest) { $runner = $runner.Replace('const VIDEO_ID := "ljAH6jNaApU"', ('const VIDEO_ID := "' + $VideoId + '"')) }
     $runner = $runner.Replace('var args := OS.get_cmdline_user_args()', ('var args := ["' + $AutoTrack + '", "--detail"]'))
     if ($ChartData) {
         $encoded = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path $ChartData).Path))

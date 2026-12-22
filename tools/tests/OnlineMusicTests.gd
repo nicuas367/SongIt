@@ -68,11 +68,14 @@ func run() -> void:
 	check(game._load_selected_audio() == null, "Missing verified audio")
 	var catalog = preload("res://scripts/music/VerifiedCatalog.gd")
 	var clock = preload("res://scripts/music/EmbeddedClock.gd")
-	var grid: Array[NoteData] = clock.make_map("Normal")
-	var replay: Array[NoteData] = clock.make_map("Normal")
+	var path := "youtube://ljAH6jNaApU"
+	var grid: Array[NoteData] = clock.make_map("Normal", path)
+	var replay: Array[NoteData] = clock.make_map("Normal", path)
+	check(clock.recording("youtube://missing").is_empty(), "Reject arbitrary video")
+	check(clock.Charts.WORLD.size() == 50 and clock.Charts.SPAIN.size() == 50 and clock.Charts.TRACKS.size() == 97, "Chart sizes")
 	check(not grid.is_empty() and grid.size() == replay.size(), "Embedded map reproducibility")
 	for i in grid.size():
-		check(grid[i].time >= 3 and grid[i].time < clock.LENGTH - 2, "Embedded bounds")
+		check(grid[i].time >= 3 and grid[i].time < clock.recording(path).seconds - 2, "Embedded bounds")
 		check(is_equal_approx(grid[i].time * 2, roundf(grid[i].time * 2)), "Embedded beat alignment")
 		check(grid[i].normalized_position == replay[i].normalized_position, "Repeatable positions")
 	check(catalog.decode("USUAN1400011", PackedByteArray([1, 2])) == null, "Reject corrupt recording")
@@ -224,6 +227,15 @@ func run() -> void:
 	var events: Array[String] = []
 	screen._filter_catalog("")
 	check(screen.catalog.visible and screen.catalog.get_child_count() == catalog.TRACKS.size() + 1, "Show all reviewed tracks before typing")
+	if not is_instance_valid(screen.chart_panel):
+		screen._setup_charts(screen.search_bar.get_parent())
+	screen._open_chart(1)
+	check(screen.chart_rows.get_child_count() == 51 and screen.chart_rows.get_child(1).text.contains("Te Imagino"), "Spain list when search is blank")
+	screen._open_chart(0)
+	check(screen.chart_rows.get_child_count() == 51 and screen.chart_rows.get_child(1).text.contains("Last Christmas"), "Global list when search is blank")
+	screen._refresh_chart("BbY WOW")
+	check(screen.chart_rows.get_child_count() == 2, "Filter active chart")
+	screen._open_chart(0)
 	screen._filter_catalog("snitch")
 	check(screen.catalog.get_child_count() == 2, "Filter reviewed tracks")
 	var pending := HTTPRequest.new()

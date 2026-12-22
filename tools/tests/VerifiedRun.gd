@@ -5,8 +5,10 @@ var game
 var id: String
 var last_report := -1
 var paused_once := false
+var video_id := ""
 const CHART_DATA := ""
 const VIDEO_TEST := false
+const VIDEO_ID := "ljAH6jNaApU"
 
 func _audit() -> bool:
 	var rows: Variant = JSON.parse_string(Marshalls.base64_to_utf8(CHART_DATA))
@@ -42,10 +44,20 @@ func _audit() -> bool:
 
 func _ready() -> void:
 	if VIDEO_TEST:
-		id = "BbY WOW"
+		video_id = VIDEO_ID
+		if Engine.has_singleton("AndroidRuntime"):
+			var intent = Engine.get_singleton("AndroidRuntime").getActivity().getIntent()
+			if intent.hasExtra("songit_video"):
+				video_id = str(intent.getStringExtra("songit_video"))
+		const Charts = preload("res://scripts/music/VideoCharts.gd")
+		if not Charts.TRACKS.has(video_id):
+			get_tree().quit(8)
+			return
+		id = Charts.TRACKS[video_id].title
+		print("QA video ", video_id)
 		var selection = load("res://scenes/screens/SongLibrary.tscn").instantiate()
 		add_child(selection)
-		selection._select_video()
+		selection._select_video(video_id)
 		selection.queue_free()
 		GameState.difficulty = "Normal"
 		_play()
@@ -139,7 +151,7 @@ func _results() -> void:
 		var key := SaveManager.profile.get_song_record_key(identity, GameState.difficulty)
 		print("QA record ", key, " saved=", SaveManager.profile.song_records.has(key))
 		await get_tree().create_timer(15).timeout
-	var valid := GameState.selected_song_path == "youtube://ljAH6jNaApU" if VIDEO_TEST else paused_once and GameState.selected_song_path == "isrc://" + id
+	var valid := GameState.selected_song_path == "youtube://" + video_id if VIDEO_TEST else paused_once and GameState.selected_song_path == "isrc://" + id
 	var completed: bool = GameState.song_completed and valid and game.song_time >= game.song_length - 1 and GameState.score > 0
 	print("QA completed=", completed)
 	get_tree().quit(0 if completed else 5)
